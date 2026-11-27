@@ -21,10 +21,12 @@ class Result extends Model
         'remarks',
         'assessment_date',
         'term',
+        'academic_year', // NEW
     ];
 
     protected $casts = [
         'assessment_date' => 'date',
+        'academic_year' => 'integer',
     ];
 
     public function student()

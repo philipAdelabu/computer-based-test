@@ -53,9 +53,12 @@
                             <select name="assessment_type" class="form-select" required>
                                 <option value="test">Test</option>
                                 <option value="exam">Exam</option>
-                            <!--    <option value="assignment">Assignment</option>
-                                <option value="project">Project</option>  -->
                             </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Academic Year <span class="text-danger">*</span></label>
+                            <input type="number" name="academic_year" class="form-control" 
+                                value="{{ old('academic_year', date('Y')) }}" min="2000" max="{{ (date('Y')) + 1 }}" required>
                         </div>
                         <div class="col-md-4">
                         <label class="form-label fw-semibold">Term <span class="text-danger">*</span></label>
@@ -72,11 +75,11 @@
                     <div class="row mb-3">
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">Score <span class="text-danger">*</span></label>
-                            <input type="number" name="score" class="form-control" min="0" required>
+                            <input type="number" name="score" class="form-control" min="0" max="100" required>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">Max Score <span class="text-danger">*</span></label>
-                            <input type="number" name="max_score" class="form-control" value="100" min="1" required>
+                            <input type="number" name="max_score" class="form-control" value="100" min="1" max="100" min="1" required>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">Assessmnent Date <span class="text-danger">*</span></label>

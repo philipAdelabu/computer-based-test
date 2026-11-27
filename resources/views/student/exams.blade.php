@@ -219,6 +219,7 @@
                                             <button type="button" class="btn btn-outline-info w-100 mt-3 start-exam-btn" 
                                                     data-exam-id="{{ $test->id }}"
                                                     data-exam-title="{{ $test->title }}"
+                                                    data-instruction="{{ $exam->instructions }}"
                                                     data-exam-type="test"
                                                     data-student-num="{{ Auth::user()->student->admission_number }}">
                                                 <i class="bi bi-play-circle"></i> Retake Test
@@ -229,6 +230,7 @@
                                   <button type="button" class="btn btn-info w-100 mt-3 start-exam-btn" 
                                         data-exam-id="{{ $test->id }}"
                                         data-exam-title="{{ $test->title }}"
+                                        data-instruction="{{ $exam->instructions }}"
                                         data-exam-type="test"
                                         data-student-num="{{ Auth::user()->student->admission_number }}">
                                     <i class="bi bi-play-circle"></i> Start Test
@@ -380,6 +382,7 @@
                                                    <button type="button" class="btn btn-outline-primary w-100 mt-3 start-exam-btn" 
                                                             data-exam-id="{{ $exam->id }}"
                                                             data-exam-title="{{ $exam->title }}"
+                                                             data-instruction="{{ $exam->instructions }}"
                                                             data-exam-type="exam"
                                                             data-student-num="{{ Auth::user()->student->admission_number }}">
                                                         <i class="bi bi-play-circle"></i> Retake Exam
@@ -390,6 +393,7 @@
                                             <button type="button" class="btn btn-primary w-100 mt-3 start-exam-btn" 
                                                     data-exam-id="{{ $exam->id }}"
                                                     data-exam-title="{{ $exam->title }}"
+                                                    data-instruction="{{ $exam->instructions }}"
                                                     data-exam-type="exam"
                                                     data-student-num="{{ Auth::user()->student->admission_number }}">
                                                 <i class="bi bi-play-circle"></i> Start Exam
@@ -653,10 +657,16 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body text-center">
-                <h4 class="mb-1" id="modalExamTitle">Exam Title</h4>
+                <h4 class="mb-2" id="modalExamTitle">Exam Title</h4>
                 <p class="text-muted mb-4" id="modalExamType">Test</p>
                 
-                <div class="alert alert-info small">
+                <h6 class="mb-3 text-start text-danger">Instructions</h6>
+                  <i class="small text-start">Read carefully before proceeding!!</i>
+                 <div class="alert alert-info">
+                    <p id="instruction" class="text-start"></p>
+                </div>
+                <hr> 
+                <div class="alert alert-danger small">
                     <i class="bi bi-info-circle"></i> To proceed, please enter your Admission Number to verify your identity.
                 </div>
 
@@ -729,9 +739,11 @@ $(document).ready(function() {
         
         const examTitle = $(this).data('exam-title');
         const examType = $(this).data('exam-type');
+        const instruction = $(this).data('instruction');
 
         // Populate modal
         $('#modalExamTitle').text(examTitle);
+         $('#instruction').text(instruction);
         $('#modalExamType').text(examType.toUpperCase());
         $('#admissionInput').val(''); // Clear previous input
         $('#admissionError').hide();

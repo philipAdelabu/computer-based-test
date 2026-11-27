@@ -211,6 +211,18 @@ class ReportCardService
             }
         }
 
+          
+          // ============ CALCULATE RAW VS WEIGHTED ============
+        // Raw scores (what the student actually got on the test/exam)
+        $rawCa = $testScore; 
+        $rawExam = $examScore;
+
+        // Weighted scores (for the final 100-mark total)
+        $weightedCa = $testMax > 0 ? ($testScore / $testMax) * $caWeight : 0;
+        $weightedExam = $examMax > 0 ? ($examScore / $examMax) * $examWeight : 0;
+        $subjectTotal = round($weightedCa + $weightedExam, 1);
+
+
         // ============ CALCULATE FINAL WEIGHTED SCORES ============
         // 1. Calculate percentages
         $testPercentage = $testMax > 0 ? ($testScore / $testMax) * 100 : 0;
@@ -250,8 +262,10 @@ class ReportCardService
                     if ($t === $term) {
                         // Save the CURRENT term's exact snapshot
                         $currentData = [
-                            'ca' => $anyAttempt ? round($weightedTestScore, 1) : null,
-                            'exam' => $anyAttempt ? round($weightedExamScore, 1) : null,
+                            'raw_ca' => $anyAttempt ? round($rawCa, 1) : null,
+                            'raw_ca_max' => $testMax,
+                            'raw_exam' => $anyAttempt ? round($rawExam, 1) : null,
+                            'raw_exam_max' => $examMax,
                             'total' => $anyAttempt ? $subjectTotal : null,
                             'grade' => $grade,
                         ];

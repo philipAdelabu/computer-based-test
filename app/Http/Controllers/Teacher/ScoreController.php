@@ -94,7 +94,8 @@ class ScoreController extends Controller
             'subject_id' => 'required|exists:subjects,id',
             'student_id' => 'required|exists:students,id',
             'assessment_type' => 'required|in:test,exam,assignment,project,quiz',
-            'term' => 'required|string|in:First Term,Second Term,Third Term, 1st Term, 2nd Term, 3rd Term', // NEW
+            'term' => 'required|string|in:First Term,Second Term,Third Term', // NEW
+            'academic_year' => 'required|integer',
             'score' => 'required|numeric|min:0',
             'max_score' => 'required|numeric|min:1|gte:score',
             'assessment_date' => 'required|date',
@@ -112,10 +113,26 @@ class ScoreController extends Controller
 
         // Verify student belongs to the subject's class
         $student = Student::findOrFail($validated['student_id']);
-        if ($student->class_id !== $subject->class_id) {
-            return back()->with('error', 'Selected student does not belong to this subject\'s class.')
+  
+        if(!$this->isStudentSubject($student->id, $validated['subject_id'])){
+            return back()->with('error', 'Selected subject\'s class is not assigned to this student. ')
                          ->withInput();
         }
+
+        // 1. Find or create the parent Assessment
+            $exam = $this->findOrCreateAssessment(
+                $validated['subject_id'],
+                $validated['term'],
+                $validated['academic_year'],
+                $validated['assessment_type'],
+                $validated['max_score']
+            );
+
+            // 2. Check for duplicate
+         $exists_ = Result::where('student_id', $validated['student_id'])
+                    ->where('exam_id', $exam->id)
+                    ->exists();
+
 
         // Check for duplicate
         $exists = Result::where('student_id', $validated['student_id'])
@@ -125,14 +142,14 @@ class ScoreController extends Controller
                         ->where('term', $validated['term']) // NEW
                         ->exists();
 
-        if ($exists) {
+        if ($exists_ || $exists) {
             return back()->with('error', 'A score for this assessment already exists for this student on this date.')
                          ->withInput();
         }
 
         $percentage = ($validated['score'] / $validated['max_score']) * 100;
 
-        Result::create([
+        Result::create([ 
             'student_id' => $validated['student_id'],
             'subject_id' => $validated['subject_id'],
             'assessment_type' => $validated['assessment_type'],
@@ -141,6 +158,7 @@ class ScoreController extends Controller
             'percentage' => round($percentage, 2),
             'assessment_date' => $validated['assessment_date'],
             'term' => $validated['term'], // NEW
+            'academic_year' => $validated['academic_year'],
             'remarks' => $validated['remarks'] ?? null,
         ]);
 
@@ -176,6 +194,7 @@ class ScoreController extends Controller
             'score' => 'required|numeric|min:0',
             'max_score' => 'required|numeric|min:1|gte:score',
             'assessment_date' => 'required|date',
+             'academic_year' => 'required|integer',
             'term' => 'required|string|in:First Term,Second Term,Third Term, 1st Term, 2nd Term, 3rd Term', // NEW
             'remarks' => 'nullable|string|max:500',
         ], [
@@ -188,6 +207,11 @@ class ScoreController extends Controller
             return back()->with('error', 'You are not authorized to update scores for this subject.');
         }
 
+         if($result->subject_id != $validated['subject_id']){
+                return back()->with('error', 'A score for this assessment already exists for this student.')
+                        ->withInput();  
+        }
+
         $percentage = ($validated['score'] / $validated['max_score']) * 100;
 
         $result->update([
@@ -197,7 +221,8 @@ class ScoreController extends Controller
             'max_score' => $validated['max_score'],
             'percentage' => round($percentage, 2),
             'assessment_date' => $validated['assessment_date'],
-             'term' => $validated['term'], // NEW
+            'term' => $validated['term'], // NEW
+            'academic_year' => $validated['academic_year'],
             'remarks' => $validated['remarks'] ?? null,
         ]);
 
@@ -246,6 +271,7 @@ class ScoreController extends Controller
             'max_score' => 'required|numeric|min:1',
             'assessment_date' => 'required|date',
             'term' => 'required|string|in:First Term,Second Term,Third Term, 1st Term, 2nd Term, 3rd Term', // NEW
+            'academic_year' => 'required|integer',
             'scores' => 'required|array',
             'scores.*' => 'nullable|numeric|min:0',
         ]);
@@ -257,12 +283,29 @@ class ScoreController extends Controller
             return back()->with('error', 'You are not authorized to upload scores for this subject.');
         }
 
+
+            // 1. Find or create the parent Assessment
+        $exam = $this->findOrCreateAssessment(
+            $validated['subject_id'],
+            $validated['term'],
+            $validated['academic_year'],
+            $validated['assessment_type'],
+            $validated['max_score']
+        );
+
         $saved = 0;
         $updated = 0;
         $skipped = 0;
         $errors = [];
 
         foreach ($validated['scores'] as $studentId => $score) {
+
+             // Verify student belongs to subject's class
+            if (!$this->isStudentSubject($studentId, $validated['subject_id'])) {
+                $errors[] = "Student #{$studentId}: Not in this subject's class.";
+                continue;
+            }
+
             // Skip empty scores
             if ($score === null || $score === '') {
                 $skipped++;
@@ -275,22 +318,13 @@ class ScoreController extends Controller
                 continue;
             }
 
-            // Verify student belongs to subject's class
-            $student = Student::find($studentId);
-            if (!$student || $student->class_id !== $subject->class_id) {
-                $errors[] = "Student #{$studentId}: Not in this subject's class.";
-                continue;
-            }
-
+      
             $percentage = ($score / $validated['max_score']) * 100;
 
             // Check if score already exists
             $existing = Result::where('student_id', $studentId)
-                              ->where('subject_id', $validated['subject_id'])
-                              ->where('assessment_type', $validated['assessment_type'])
-                              ->whereDate('assessment_date', $validated['assessment_date'])
-                              ->where('term', $validated['term']) // NEW
-                              ->first();
+                          ->where('exam_id', $exam->id)
+                          ->first();
 
             if ($existing) {
                 $existing->update([
@@ -302,12 +336,14 @@ class ScoreController extends Controller
             } else {
                 Result::create([
                     'student_id' => $studentId,
+                    'exam_id' => $exam->id,
                     'subject_id' => $validated['subject_id'],
                     'assessment_type' => $validated['assessment_type'],
                     'score' => $score,
                     'max_score' => $validated['max_score'],
                     'percentage' => round($percentage, 2),
-                     'term' => $validated['term'], // NEW
+                    'academic_year' => $validated['academic_year'],
+                    'term' => $validated['term'], // NEW
                     'assessment_date' => $validated['assessment_date'],
                 ]);
                 $saved++;
@@ -367,4 +403,60 @@ class ScoreController extends Controller
 
         return response()->json($subjects);
     }
+
+      public function isStudentSubject($studentId, $subjectId){
+
+        // Verify student belongs to subject's class
+        $student = Student::find($studentId);
+        // Get the subjects assigned to the student's class
+        $subjects = $student->subjects()->with('teacher')->get();
+        $exists = 0;
+        foreach($subjects as $subject){
+           
+        if ($subject->id == $subjectId) {
+              $exists = 1;
+            }
+        }
+
+        return $exists;
+    }
+
+      /**
+     * Finds an existing Exam/Test for the given criteria, or creates a new placeholder one.
+     */
+    private function findOrCreateAssessment($subjectId, $term, $year, $type, $maxScore)
+    {
+        // Try to find an existing assessment of this type
+        $exam = \App\Models\Exam::where('subject_id', $subjectId)
+            ->where('term', $term)
+            ->where('academic_year', $year)
+            ->where('assessment_type', $type)
+            ->first();
+
+        if (!$exam) {
+            // Create a placeholder Exam if it doesn't exist
+            $typeLabel = $type === 'test' ? 'Continuous Assessment' : 'Examination';
+            
+            $exam = \App\Models\Exam::create([
+                'title' => "{$term} {$year} {$typeLabel}",
+                'assessment_type' => $type,
+                'exam_mode' => 'objective', // Default
+                'subject_id' => $subjectId,
+                'duration_minutes' => 60,
+                'total_questions' => 0,
+                'total_score' => $maxScore, // Store the max mark here
+                'max_marks' => $maxScore,
+                'benchmark' => 50,
+                'schedule_type' => 'no_date',
+                'status' => 'active',
+                'created_by_role' => 'teacher', // or 'admin'
+                'created_by' => \Illuminate\Support\Facades\Auth::id(),
+                'is_published' => false, // Hide it from students
+            ]);
+        }
+
+        return $exam;
+    }
+
+
 }

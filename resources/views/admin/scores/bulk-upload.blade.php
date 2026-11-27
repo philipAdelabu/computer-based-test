@@ -32,6 +32,7 @@
                             <select name="subject_id" class="form-select" required>
                                 <option value="">-- Select Subject --</option>
                                 @foreach($subjects as $subject)
+                                   @php if(!$subject->class) continue; @endphp
                                     <option value="{{ $subject->id }}">
                                         {{ $subject->name }} ({{ $subject->class->name }})
                                     </option>
@@ -42,10 +43,14 @@
                             <label class="form-label fw-semibold">Assessment Type <span class="text-danger">*</span></label>
                             <select name="assessment_type" class="form-select" required>
                                 <option value="test">Test</option>
-                                <option value="exam">Exam</option><!--
-                                <option value="assignment">Assignment</option>
-                                <option value="project">Project</option> -->
+                                <option value="exam">Exam</option>
                             </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Academic Year <span class="text-danger">*</span></label>
+                            <input type="number" name="academic_year" class="form-control" 
+                                value="{{ old('academic_year', date('Y')) }}" min="2000" max="{{ (date('Y')) + 1 }}" required>
                         </div>
 
                          <div class="col-md-3">

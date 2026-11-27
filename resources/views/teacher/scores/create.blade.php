@@ -74,6 +74,12 @@
                             @error('assessment_type')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
 
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Academic Year <span class="text-danger">*</span></label>
+                            <input type="number" name="academic_year" class="form-control" 
+                                value="{{ old('academic_year', date('Y')) }}" min="2000" max="{{ (date('Y')) + 1 }}" required>
+                        </div>
+
                         <div class="col-md-4">
                         <label class="form-label fw-semibold">Term <span class="text-danger">*</span></label>
                         <select name="term" class="form-select" required>

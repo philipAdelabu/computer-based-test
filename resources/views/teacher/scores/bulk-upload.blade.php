@@ -41,7 +41,7 @@
                             </select>
                         </div>
                         
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label class="form-label fw-semibold">Assessment Type <span class="text-danger">*</span></label>
                             <select name="assessment_type" class="form-select" required>
                                 <option value="test">Test</option>
@@ -52,7 +52,13 @@
                             </select>
                         </div>
 
-                        <div class="col-md-4">
+                         <div class="col-md-3">
+                            <label class="form-label fw-semibold">Academic Year <span class="text-danger">*</span></label>
+                            <input type="number" name="academic_year" class="form-control" 
+                                value="{{ old('academic_year', date('Y')) }}" min="2000" max="{{ (date('Y')) + 1 }}" required>
+                        </div>
+
+                        <div class="col-md-3">
                             <label class="form-label fw-semibold">Term <span class="text-danger">*</span></label>
                             <select name="term" class="form-select" required>
                                 <option value="First Term">First Term</option>
@@ -61,7 +67,7 @@
                             </select>
                         </div>
                         
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label class="form-label fw-semibold">Assessment Date <span class="text-danger">*</span></label>
                             <input type="date" name="assessment_date" class="form-control" 
                                    value="{{ date('Y-m-d') }}" max="{{ date('Y-m-d') }}" required>

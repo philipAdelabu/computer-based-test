@@ -88,7 +88,7 @@
     <div class="col-md-3">
         <label class="form-label fw-semibold">Academic Year <span class="text-danger">*</span></label>
         <input type="number" name="academic_year" class="form-control @error('academic_year') is-invalid @enderror" 
-               value="{{ old('academic_year', date('Y')) }}" min="2020" max="2100" required>
+               value="{{ old('academic_year', date('Y')) }}" min="2020" max="{{ (date('Y')) + 1 }}" required>
         @error('academic_year')
             <div class="invalid-feedback">{{ $message }}</div>
         @enderror

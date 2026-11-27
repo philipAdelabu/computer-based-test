@@ -259,44 +259,68 @@
                 </thead>
                 <tbody>
                     @forelse($reportCard->subject_scores as $score)
+                         @php
+                    // Extract the saved term data
+                    $termScores = $score['term_scores'] ?? [];
+                    
+                    $firstTerm  = $termScores['first'] ?? null;
+                    $secondTerm = $termScores['second'] ?? null;
+                    $thirdTerm  = $termScores['third'] ?? null;
 
-                        @php
-                            // Extract the saved term data
-                            $termScores = $score['term_scores'] ?? [];
-                            
-                            $firstTerm  = $termScores['first'] ?? null;
-                            $secondTerm = $termScores['second'] ?? null;
-                            $thirdTerm  = $termScores['third'] ?? null;
+                    // Helper function to calculate weighted display values
+                    $getDisplay = function($termData) use ($caWeight, $examWeight) {
+                        if (!$termData || !isset($termData['total'])) return null;
+                        
+                        $rawCa = $termData['raw_ca'] ?? 0;
+                        $rawCaMax = $termData['raw_ca_max'] ?? 1;
+                        $rawExam = $termData['raw_exam'] ?? 0;
+                        $rawExamMax = $termData['raw_exam_max'] ?? 1;
+                        
+                        // Calculate the weighted score exactly once for display
+                        $displayCa = $rawCaMax > 0 ? round(($rawCa / $rawCaMax) * $caWeight, 1) : 0;
+                        $displayExam = $rawExamMax > 0 ? round(($rawExam / $rawExamMax) * $examWeight, 1) : 0;
+                        
+                        return [
+                            'ca' => $displayCa,
+                            'exam' => $displayExam,
+                            'total' => $termData['total'],
+                            'grade' => $termData['grade']
+                        ];
+                    };
 
-                            // Helper function to safely format the output
-                            $format = function($val) { return ($val !== null && $val !== '') ? number_format($val, 1) : '—'; };
-                        @endphp
+                    $firstData = $getDisplay($firstTerm);
+                    $secondData = $getDisplay($secondTerm);
+                    $thirdData = $getDisplay($thirdTerm);
 
-                        <tr class="{{ !($score['attempted'] ?? false) ? 'rc-row-unattempted' : '' }}">
-                            <td class="rc-td-subject">{{ strtoupper($score['subject'] ?? 'N/A') }}</td>
+                    // Helper to format output
+                    $format = function($val) { return ($val !== null && $val !== '') ? number_format($val, 1) : '—'; };
+                @endphp
 
-                            <!-- 1st Term Cells -->
-                            <td class="rc-td-num">{{ $format($firstTerm['ca'] ?? null) }}</td>
-                            <td class="rc-td-num">{{ $format($firstTerm['exam'] ?? null) }}</td>
-                            <td class="rc-td-num"><strong>{{ $format($firstTerm['total'] ?? null) }}</strong></td>
-                            <td class="rc-td-grade">{{ $firstTerm['grade'] ?? '—' }}</td>
+                <tr class="{{ !($score['attempted'] ?? false) ? 'rc-row-unattempted' : '' }}">
+                    <td class="rc-td-subject">{{ strtoupper($score['subject'] ?? 'N/A') }}</td>
 
-                            <!-- 2nd Term Cells -->
-                            <td class="rc-td-num">{{ $format($secondTerm['ca'] ?? null) }}</td>
-                            <td class="rc-td-num">{{ $format($secondTerm['exam'] ?? null) }}</td>
-                            <td class="rc-td-num"><strong>{{ $format($secondTerm['total'] ?? null) }}</strong></td>
-                            <td class="rc-td-grade">{{ $secondTerm['grade'] ?? '—' }}</td>
+                    <!-- 1st Term Cells -->
+                    <td class="rc-td-num">{{ $format($firstData['ca'] ?? null) }}</td>
+                    <td class="rc-td-num">{{ $format($firstData['exam'] ?? null) }}</td>
+                    <td class="rc-td-num"><strong>{{ $format($firstData['total'] ?? null) }}</strong></td>
+                    <td class="rc-td-grade">{{ $firstData['grade'] ?? '—' }}</td>
 
-                            <!-- 3rd Term Cells -->
-                            <td class="rc-td-num">{{ $format($thirdTerm['ca'] ?? null) }}</td>
-                            <td class="rc-td-num">{{ $format($thirdTerm['exam'] ?? null) }}</td>
-                            <td class="rc-td-num"><strong>{{ $format($thirdTerm['total'] ?? null) }}</strong></td>
-                            <td class="rc-td-grade">{{ $thirdTerm['grade'] ?? '—' }}</td>
+                    <!-- 2nd Term Cells -->
+                    <td class="rc-td-num">{{ $format($secondData['ca'] ?? null) }}</td>
+                    <td class="rc-td-num">{{ $format($secondData['exam'] ?? null) }}</td>
+                    <td class="rc-td-num"><strong>{{ $format($secondData['total'] ?? null) }}</strong></td>
+                    <td class="rc-td-grade">{{ $secondData['grade'] ?? '—' }}</td>
 
-                            <!-- Session Summary -->
-                            <td class="rc-td-num">{{ $format($score['session_avg'] ?? null) }}</td>
-                            <td class="rc-td-remark">{{ strtoupper($score['remark'] ?? '—') }}</td>
-                        </tr>
+                    <!-- 3rd Term Cells -->
+                    <td class="rc-td-num">{{ $format($thirdData['ca'] ?? null) }}</td>
+                    <td class="rc-td-num">{{ $format($thirdData['exam'] ?? null) }}</td>
+                    <td class="rc-td-num"><strong>{{ $format($thirdData['total'] ?? null) }}</strong></td>
+                    <td class="rc-td-grade">{{ $thirdData['grade'] ?? '—' }}</td>
+
+                    <!-- Session Summary -->
+                    <td class="rc-td-num">{{ $format($score['session_avg'] ?? null) }}</td>
+                    <td class="rc-td-remark">{{ strtoupper($score['remark'] ?? '—') }}</td>
+                </tr>
 
                     @empty
                         <tr>

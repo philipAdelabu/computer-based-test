@@ -59,7 +59,12 @@
                                 <option value="quiz" {{ old('assessment_type', $result->assessment_type) == 'quiz' ? 'selected' : '' }}>Quiz</option> -->
                             </select>
                         </div>
-                           <div class="col-md-4">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Academic Year <span class="text-danger">*</span></label>
+                            <input type="number" name="academic_year" class="form-control" 
+                                value="{{ old('academic_year', $result->academic_year) }}" min="2020" max="{{ (date('Y')) + 1 }}" required>
+                        </div>
+                        <div class="col-md-4">
                             <label class="form-label fw-semibold">Term <span class="text-danger">*</span></label>
                             <select name="term" class="form-select" required>
                                 <option value="First Term"  {{ old('term', $result->term) == 'First Term' ? 'selected' : '' }} >First Term</option>

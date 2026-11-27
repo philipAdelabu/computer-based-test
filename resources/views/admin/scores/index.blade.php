@@ -10,6 +10,8 @@
 @section('page-title', 'Student Scores')
 
 @section('content')
+
+
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <a href="{{ route('admin.scores.create') }}" class="btn btn-primary">
@@ -19,7 +21,7 @@
             <i class="bi bi-upload"></i> Bulk Upload
         </a>
     </div>
-</div>
+</div>  
 
 <!-- Filters -->
 <div class="card mb-4">
@@ -133,7 +135,7 @@
                                     </span>
                                 @endif
                             </td>
-                            <td><span class="badge bg-secondary">{{ $result->exam->term ?? 'N/A' }}</span></td>
+                            <td><span class="badge bg-secondary">{{ $result->term ?? 'N/A' }}</span></td>
                             <td>{{ $result->assessment_date->format('M d, Y') }}</td>
                             <td>
                                 <div class="btn-group">
