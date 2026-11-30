@@ -68,6 +68,17 @@ public function store(Request $request)
         'show_answers_after_completion' => 'boolean',
     ]);
 
+
+        $examExits = \App\Models\Exam::where('subject_id', $validated['subject_id'])
+            ->where('term', $validated['term'])
+            ->where('academic_year', $validated['academic_year'])
+            ->where('assessment_type', $validated['assessment_type'])
+            ->first();
+        if($examExits){
+              return back()->with('error', 'This assessment type already exists.')
+                        ->withInput();
+        }
+
     // Verify teacher owns the subject
     $subject = Subject::findOrFail($validated['subject_id']);
     if ($subject->teacher_id !== Auth::id()) {
@@ -208,6 +219,11 @@ public function store(Request $request)
             'academic_year' => 'required|integer|min:2020|max:2100',
         ]);
 
+
+            if ($exam->subject_id != $validated['subject_id']) {
+            return back()->with('error', 'Cannot update an assessment with a different Subject.');
+        }
+
         // Calculate total questions and score
         $questionIds = array_unique($validated['question_ids']);
         $questions = Question::whereIn('id', $questionIds)
@@ -220,7 +236,6 @@ public function store(Request $request)
         $exam->update([
             'title' => $validated['title'],
             'description' => $validated['description'],
-            'subject_id' => $validated['subject_id'],
             'duration_minutes' => $validated['duration_minutes'],
             'total_questions' => $totalQuestions,
             'total_score' => $totalScore,

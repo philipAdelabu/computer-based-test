@@ -117,157 +117,158 @@ class ReportCardService
     /**
      * Calculate a student's data for report card
      */
-    // app/Services/ReportCardService.php
-// Replace the calculateStudentData method entirely
+    // Replace the calculateStudentData method entirely
 
-  private function calculateStudentData($student, $term, $academicYear)
-{
-    // Get subjects assigned to the student
-    $subjects = $student->subjects()->with(['teacher'])->orderBy('name')->get();
+        private function calculateStudentData($student, $term, $academicYear)
+        {
+            $subjects = $student->subjects()->with(['teacher'])->orderBy('name')->get();
 
-    $subjectScores = [];
-    $subjectBreakdown = [];
-    $totalTestScore = 0;
-    $totalTestMax = 0;
-    $totalExamScore = 0;
-    $totalExamMax = 0;
+            $subjectScores = [];
+            $subjectBreakdown = [];
+            $totalTestScore = 0;
+            $totalTestMax = 0;
+            $totalExamScore = 0;
+            $totalExamMax = 0;
 
-    // Fetch Admin Weights
-    $caWeight = (float) \App\Models\Setting::get('ca_weight', 40);
-    $examWeight = (float) \App\Models\Setting::get('exam_weight', 60);
+            $caWeight = (float) \App\Models\Setting::get('ca_weight', 40);
+            $examWeight = (float) \App\Models\Setting::get('exam_weight', 60);
 
-    // Define the term order for snapshots
-    $termOrder = ['First Term', 'Second Term', 'Third Term'];
+            $termOrder = ['First Term', 'Second Term', 'Third Term'];
 
-    foreach ($subjects as $subject) {
-        
-        // ============ FETCH ASSESSMENTS FOR CURRENT TERM ============
-        $tests = Exam::where('subject_id', $subject->id)
-            ->where('assessment_type', 'test')
-            ->where('term', $term)
-            ->where('academic_year', $academicYear)
-            ->where('is_published', true)
-            ->get();
+            foreach ($subjects as $subject) {
+                
+                // ============ FETCH ASSESSMENTS FOR CURRENT TERM ============
+                $tests = Exam::where('subject_id', $subject->id)
+                    ->where('assessment_type', 'test')
+                    ->where('term', $term)
+                    ->where('academic_year', $academicYear)
+                    ->where(function($query) use ($student) {
+                        $query->where('is_published', true)
+                            ->orWhereHas('attempts', function($q) use ($student) {
+                                $q->where('student_id', $student->id);
+                            })
+                            // Also catch manual results that might not have attempts
+                            ->orWhereIn('id', function($sub) use ($student) {
+                                $sub->select('exam_id')
+                                    ->from('results')
+                                    ->where('student_id', $student->id)
+                                    ->whereNotNull('exam_id');
+                            });
+                    })
+                    ->get();
 
-        $exams = Exam::where('subject_id', $subject->id)
-            ->where('assessment_type', 'exam')
-            ->where('term', $term)
-            ->where('academic_year', $academicYear)
-            ->where('is_published', true)
-            ->get();
+                $exams = Exam::where('subject_id', $subject->id)
+                    ->where('assessment_type', 'exam')
+                    ->where('term', $term)
+                    ->where('academic_year', $academicYear)
+                    ->where(function($query) use ($student) {
+                        $query->where('is_published', true)
+                            ->orWhereHas('attempts', function($q) use ($student) {
+                                $q->where('student_id', $student->id);
+                            })
+                            ->orWhereIn('id', function($sub) use ($student) {
+                                $sub->select('exam_id')
+                                    ->from('results')
+                                    ->where('student_id', $student->id)
+                                    ->whereNotNull('exam_id');
+                            });
+                    })
+                    ->get();
 
-        // ============ CALCULATE CURRENT TERM SCORES ============
-        $testScore = 0;
-        $testMax = 0;
-        $testAttempted = false;
-        $testAttempts = [];
+                $testScore = 0;
+                $testMax = 0;
+                $testAttempted = false;
+                $testAttempts = [];
 
-        foreach ($tests as $test) {
-            $manualResult = Result::where('exam_id', $test->id)->where('student_id', $student->id)->first();
-            $testMax += $test->max_marks;
+                foreach ($tests as $test) {
+                    $manualResult = Result::where('exam_id', $test->id)->where('student_id', $student->id)->first();
+                    $testMax += $test->max_marks;
 
-            if ($manualResult) {
-                $scaled = $test->convertScoreToMaxMarks($manualResult->score);
-                $testScore += $scaled;
-                $testAttempted = true;
-                $testAttempts[] = ['id' => $test->id, 'title' => $test->title, 'attempted' => true, 'raw_score' => $manualResult->score, 'raw_total' => $test->total_score, 'scaled_score' => round($scaled, 2)];
-            } else {
-                $bestAttempt = ExamAttempt::where('exam_id', $test->id)->where('student_id', $student->id)->where('status', 'submitted')->orderBy('score', 'desc')->first();
-                if ($bestAttempt) {
-                    $scaled = $test->convertScoreToMaxMarks($bestAttempt->score);
-                    $testScore += $scaled;
+                    if ($manualResult) {
+                        $scaled = $test->convertScoreToMaxMarks($manualResult->score);
+                        $testScore += $scaled;
+                        $testAttempted = true;
+                        $testAttempts[] = ['id' => $test->id, 'title' => $test->title, 'attempted' => true, 'raw_score' => $manualResult->score, 'raw_total' => $test->total_score, 'scaled_score' => round($scaled, 2)];
+                    } else {
+                        $bestAttempt = ExamAttempt::where('exam_id', $test->id)->where('student_id', $student->id)->where('status', 'submitted')->orderBy('score', 'desc')->first();
+                        if ($bestAttempt) {
+                            $scaled = $test->convertScoreToMaxMarks($bestAttempt->score);
+                            $testScore += $scaled;
+                            $testAttempted = true;
+                            $testAttempts[] = ['id' => $test->id, 'title' => $test->title, 'attempted' => true, 'raw_score' => $bestAttempt->score, 'raw_total' => $test->total_score, 'scaled_score' => round($scaled, 2)];
+                        } else {
+                            $testAttempts[] = ['id' => $test->id, 'title' => $test->title, 'attempted' => false, 'raw_score' => null, 'raw_total' => $test->total_score, 'scaled_score' => null];
+                        }
+                    }
+                }
+
+                $examScore = 0;
+                $examMax = 0;
+                $examAttempted = false;
+                $examAttempts = [];
+
+                foreach ($exams as $exam) {
+                    $manualResult = Result::where('exam_id', $exam->id)->where('student_id', $student->id)->first();
+                    $examMax += $exam->max_marks;
+
+                    if ($manualResult) {
+                        $scaled = $exam->convertScoreToMaxMarks($manualResult->score);
+                        $examScore += $scaled;
+                        $examAttempted = true;
+                        $examAttempts[] = ['id' => $exam->id, 'title' => $exam->title, 'attempted' => true, 'raw_score' => $manualResult->score, 'raw_total' => $exam->total_score, 'scaled_score' => round($scaled, 2)];
+                    } else {
+                        $bestAttempt = ExamAttempt::where('exam_id', $exam->id)->where('student_id', $student->id)->where('status', 'submitted')->orderBy('score', 'desc')->first();
+                        if ($bestAttempt) {
+                            $scaled = $exam->convertScoreToMaxMarks($bestAttempt->score);
+                            $examScore += $scaled;
+                            $examAttempted = true;
+                            $examAttempts[] = ['id' => $exam->id, 'title' => $exam->title, 'attempted' => true, 'raw_score' => $bestAttempt->score, 'raw_total' => $exam->total_score, 'scaled_score' => round($scaled, 2)];
+                        } else {
+                            $examAttempts[] = ['id' => $exam->id, 'title' => $exam->title, 'attempted' => false, 'raw_score' => null, 'raw_total' => $exam->total_score, 'scaled_score' => null];
+                        }
+                    }
+                }
+
+                // 🔑 ADDED: Include manual assignments/projects in the CA score
+                $manualResults = \App\Models\Result::where('student_id', $student->id)
+                    ->where('subject_id', $subject->id)
+                    ->where('term', $term)
+                    ->where('academic_year', $academicYear)
+                    ->whereIn('assessment_type', ['assignment', 'project', 'quiz'])
+                    ->get();
+
+                foreach ($manualResults as $res) {
+                    $testScore += $res->score;
+                    $testMax += $res->max_score;
                     $testAttempted = true;
-                    $testAttempts[] = ['id' => $test->id, 'title' => $test->title, 'attempted' => true, 'raw_score' => $bestAttempt->score, 'raw_total' => $test->total_score, 'scaled_score' => round($scaled, 2)];
-                } else {
-                    $testAttempts[] = ['id' => $test->id, 'title' => $test->title, 'attempted' => false, 'raw_score' => null, 'raw_total' => $test->total_score, 'scaled_score' => null];
                 }
-            }
-        }
 
-        $examScore = 0;
-        $examMax = 0;
-        $examAttempted = false;
-        $examAttempts = [];
+                $testPercentage = $testMax > 0 ? ($testScore / $testMax) * 100 : 0;
+                $examPercentage = $examMax > 0 ? ($examScore / $examMax) * 100 : 0;
 
-        foreach ($exams as $exam) {
-            $manualResult = Result::where('exam_id', $exam->id)->where('student_id', $student->id)->first();
-            $examMax += $exam->max_marks;
+                $weightedTestScore = ($testPercentage / 100) * $caWeight;
+                $weightedExamScore = ($examPercentage / 100) * $examWeight;
 
-            if ($manualResult) {
-                $scaled = $exam->convertScoreToMaxMarks($manualResult->score);
-                $examScore += $scaled;
-                $examAttempted = true;
-                $examAttempts[] = ['id' => $exam->id, 'title' => $exam->title, 'attempted' => true, 'raw_score' => $manualResult->score, 'raw_total' => $exam->total_score, 'scaled_score' => round($scaled, 2)];
-            } else {
-                $bestAttempt = ExamAttempt::where('exam_id', $exam->id)->where('student_id', $student->id)->where('status', 'submitted')->orderBy('score', 'desc')->first();
-                if ($bestAttempt) {
-                    $scaled = $exam->convertScoreToMaxMarks($bestAttempt->score);
-                    $examScore += $scaled;
-                    $examAttempted = true;
-                    $examAttempts[] = ['id' => $exam->id, 'title' => $exam->title, 'attempted' => true, 'raw_score' => $bestAttempt->score, 'raw_total' => $exam->total_score, 'scaled_score' => round($scaled, 2)];
-                } else {
-                    $examAttempts[] = ['id' => $exam->id, 'title' => $exam->title, 'attempted' => false, 'raw_score' => null, 'raw_total' => $exam->total_score, 'scaled_score' => null];
-                }
-            }
-        }
+                $subjectTotal = round($weightedTestScore + $weightedExamScore, 1);
+                $subjectMax = 100;
+                
+                $anyAttempt = $testAttempted || $examAttempted;
+                $subjectPercentage = $anyAttempt ? $subjectTotal : null;
+                $grade = $anyAttempt ? $this->calculateGrade($subjectPercentage) : null;
+                $remark = $anyAttempt ? $this->calculateRemarks($subjectPercentage) : null;
 
-          
-          // ============ CALCULATE RAW VS WEIGHTED ============
-        // Raw scores (what the student actually got on the test/exam)
-        $rawCa = $testScore; 
-        $rawExam = $examScore;
-
-        // Weighted scores (for the final 100-mark total)
-        $weightedCa = $testMax > 0 ? ($testScore / $testMax) * $caWeight : 0;
-        $weightedExam = $examMax > 0 ? ($examScore / $examMax) * $examWeight : 0;
-        $subjectTotal = round($weightedCa + $weightedExam, 1);
-
-
-        // ============ CALCULATE FINAL WEIGHTED SCORES ============
-        // 1. Calculate percentages
-        $testPercentage = $testMax > 0 ? ($testScore / $testMax) * 100 : 0;
-        $examPercentage = $examMax > 0 ? ($examScore / $examMax) * 100 : 0;
-
-        // 2. Apply weights (e.g., 30% to CA, 70% to Exam)
-        $weightedTestScore = ($testPercentage / 100) * $caWeight;
-        $weightedExamScore = ($examPercentage / 100) * $examWeight;
-
-        // 3. Final subject total out of 100
-        $subjectTotal = round($weightedTestScore + $weightedExamScore, 1);
-        $subjectMax = 100;
-        
-        $anyAttempt = $testAttempted || $examAttempted;
-        $subjectPercentage = $anyAttempt ? $subjectTotal : null;
-        $grade = $anyAttempt ? $this->calculateGrade($subjectPercentage) : null;
-        $remark = $anyAttempt ? $this->calculateRemarks($subjectPercentage) : null;
-
-        // Handle manual assignment/project scores
-        $manualResults = \App\Models\Result::where('student_id', $student->id)
-            ->where('subject_id', $subject->id)
-            ->where('term', $term)
-            ->whereIn('assessment_type', ['assignment', 'project', 'quiz'])
-            ->get();
-
-        // If manual results exist, you can add them to $weightedTestScore here if needed
-        // (Assuming you aren't mixing them with CBT tests for now)
-
-          // ============ FETCH PREVIOUS TERMS (IMMUTABLE SNAPSHOTS) ============
-              // ============ FETCH PREVIOUS TERMS (IMMUTABLE SNAPSHOTS) ============
-                $termOrder = ['First Term', 'Second Term', 'Third Term'];
+                // ============ FETCH PREVIOUS TERMS (IMMUTABLE SNAPSHOTS) ============
                 $firstTermData = null;
                 $secondTermData = null;
                 $thirdTermData = null;
 
                 foreach ($termOrder as $t) {
                     if ($t === $term) {
-                        // Save the CURRENT term's exact snapshot
                         $currentData = [
-                            'raw_ca' => $anyAttempt ? round($rawCa, 1) : null,
-                            'raw_ca_max' => $testMax,
-                            'raw_exam' => $anyAttempt ? round($rawExam, 1) : null,
-                            'raw_exam_max' => $examMax,
+                            'ca' => $anyAttempt ? round($weightedTestScore, 1) : null,
+                            'exam' => $anyAttempt ? round($weightedExamScore, 1) : null,
                             'total' => $anyAttempt ? $subjectTotal : null,
-                            'grade' => $grade,
+                            'grade' => $anyAttempt ? $grade : null,
                         ];
                         if ($t === 'First Term') $firstTermData = $currentData;
                         if ($t === 'Second Term') $secondTermData = $currentData;
@@ -289,7 +290,6 @@ class ReportCardService
                         foreach ($prevReport->subject_scores as $prevScore) {
                             if (($prevScore['subject_id'] ?? null) === $subject->id) {
                                 $snapshot = $prevScore['term_scores'][$key] ?? null;
-                                
                                 if ($t === 'First Term') $firstTermData = $snapshot;
                                 if ($t === 'Second Term') $secondTermData = $snapshot;
                                 if ($t === 'Third Term') $thirdTermData = $snapshot;
@@ -299,79 +299,78 @@ class ReportCardService
                     }
                 }
 
-        // ============ CALCULATE SESSION AVERAGE ============
-        // Average only the terms that have a valid total
-        $availableTotals = array_filter([
-            $firstTermData['total'] ?? null,
-            $secondTermData['total'] ?? null,
-            $thirdTermData['total'] ?? null,
-        ]);
-        
-        $sessionAvg = count($availableTotals) > 0 ? round(array_sum($availableTotals) / count($availableTotals), 1) : null;
+                // ============ CALCULATE SESSION AVERAGE ============
+                $availableTotals = array_filter([
+                    $firstTermData['total'] ?? null,
+                    $secondTermData['total'] ?? null,
+                    $thirdTermData['total'] ?? null,
+                ]);
+                
+                $sessionAvg = count($availableTotals) > 0 ? round(array_sum($availableTotals) / count($availableTotals), 1) : null;
 
-        // ============ BUILD SUBJECT SCORE ARRAY ============
-        $subjectScores[] = [
-            'subject' => $subject->name,
-            'subject_id' => $subject->id,
-            'subject_code' => $subject->code,
-            'teacher' => $subject->teacher->name ?? null,
-            'test_score' => $testAttempted ? round($weightedTestScore, 2) : null, // Saving weighted score
-            'test_max' => $caWeight,
-            'test_attempted' => $testAttempted,
-            'exam_score' => $examAttempted ? round($weightedExamScore, 2) : null, // Saving weighted score
-            'exam_max' => $examWeight,
-            'exam_attempted' => $examAttempted,
-            'total' => $anyAttempt ? $subjectTotal : null,
-            'max' => 100,
-            'percentage' => $subjectPercentage,
-            'grade' => $grade,
-            'remark' => $remark,
-            'attempted' => $anyAttempt,
-            'has_assessments' => ($tests->count() > 0 || $exams->count() > 0),
-            'term_scores' => [
-                'first' => $firstTermData,
-                'second' => $secondTermData,
-                'third' => $thirdTermData,
-            ],
-            'session_avg' => $sessionAvg,
-        ];
+                // ============ BUILD SUBJECT SCORE ARRAY ============
+                $subjectScores[] = [
+                    'subject' => $subject->name,
+                    'subject_id' => $subject->id,
+                    'subject_code' => $subject->code,
+                    'teacher' => $subject->teacher->name ?? null,
+                    'test_score' => $testAttempted ? round($weightedTestScore, 2) : null,
+                    'test_max' => $caWeight,
+                    'test_attempted' => $testAttempted,
+                    'exam_score' => $examAttempted ? round($weightedExamScore, 2) : null,
+                    'exam_max' => $examWeight,
+                    'exam_attempted' => $examAttempted,
+                    'total' => $anyAttempt ? $subjectTotal : null,
+                    'max' => 100,
+                    'percentage' => $subjectPercentage,
+                    'grade' => $grade,
+                    'remark' => $remark,
+                    'attempted' => $anyAttempt,
+                    'has_assessments' => ($tests->count() > 0 || $exams->count() > 0),
+                    'term_scores' => [
+                        'first' => $firstTermData,
+                        'second' => $secondTermData,
+                        'third' => $thirdTermData,
+                    ],
+                    'session_avg' => $sessionAvg,
+                ];
 
-        $subjectBreakdown[] = [
-            'subject_id' => $subject->id,
-            'subject_name' => $subject->name,
-            'tests' => $testAttempts,
-            'exams' => $examAttempts,
-        ];
+                $subjectBreakdown[] = [
+                    'subject_id' => $subject->id,
+                    'subject_name' => $subject->name,
+                    'tests' => $testAttempts,
+                    'exams' => $examAttempts,
+                ];
 
-        // ============ ADD TO GRAND TOTALS ============
-        if ($anyAttempt) {
-            $totalTestScore += $weightedTestScore;
-            $totalTestMax += $caWeight;
-            $totalExamScore += $weightedExamScore;
-            $totalExamMax += $examWeight;
-        } else {
-            $totalTestMax += $caWeight;
-            $totalExamMax += $examWeight;
+                // ============ ADD TO GRAND TOTALS ============
+                if ($anyAttempt) {
+                    $totalTestScore += $weightedTestScore;
+                    $totalTestMax += $caWeight;
+                    $totalExamScore += $weightedExamScore;
+                    $totalExamMax += $examWeight;
+                } else {
+                    $totalTestMax += $caWeight;
+                    $totalExamMax += $examWeight;
+                }
+            }
+
+            $grandTotal = $totalTestScore + $totalExamScore;
+            $grandMax = $totalTestMax + $totalExamMax;
+            $averagePercentage = $grandMax > 0 ? ($grandTotal / $grandMax) * 100 : 0;
+         
+            return [
+                'subject_scores' => $subjectScores,
+                'subject_breakdown' => $subjectBreakdown,
+                'total_test_score' => round($totalTestScore, 2),
+                'total_test_max' => $totalTestMax,
+                'total_exam_score' => round($totalExamScore, 2),
+                'total_exam_max' => $totalExamMax,
+                'grand_total' => round($grandTotal, 2),
+                'grand_max' => $grandMax,
+                'average_percentage' => round($averagePercentage, 2),
+            ];
         }
-    }
 
-    // ============ RETURN DATA ============
-    $grandTotal = $totalTestScore + $totalExamScore;
-    $grandMax = $totalTestMax + $totalExamMax;
-    $averagePercentage = $grandMax > 0 ? ($grandTotal / $grandMax) * 100 : 0;
-
-    return [
-        'subject_scores' => $subjectScores,
-        'subject_breakdown' => $subjectBreakdown,
-        'total_test_score' => round($totalTestScore, 2),
-        'total_test_max' => $totalTestMax,
-        'total_exam_score' => round($totalExamScore, 2),
-        'total_exam_max' => $totalExamMax,
-        'grand_total' => round($grandTotal, 2),
-        'grand_max' => $grandMax,
-        'average_percentage' => round($averagePercentage, 2),
-    ];
-}
 
    private function getPreviousTerms($currentTerm)
     {

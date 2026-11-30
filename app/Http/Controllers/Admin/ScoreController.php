@@ -90,20 +90,11 @@ class ScoreController extends Controller
             );
 
             // 2. Check for duplicate
-         $exists_ = Result::where('student_id', $validated['student_id'])
+         $exists = Result::where('student_id', $validated['student_id'])
                     ->where('exam_id', $exam->id)
                     ->exists();
-
-        // Check for duplicate score entry
         
-        $exists = Result::where('student_id', $validated['student_id'])
-                        ->where('subject_id', $validated['subject_id'])
-                        ->where('assessment_type', $validated['assessment_type'])
-                        ->where('term', $validated['term']) // NEW
-                        ->whereDate('assessment_date', $validated['assessment_date'])
-                        ->exists();
-        
-        if ($exists_ || $exists) {
+        if ($exists) {
             return back()->with('error', 'A score for this assessment already exists for this student.')
                         ->withInput();
         }
@@ -148,12 +139,12 @@ class ScoreController extends Controller
             'assessment_type' => 'required|string',
             'academic_year' => 'required|integer',
             'assessment_date' => 'required|date',
-            'term' => 'required|string|in:First Term,Second Term,Third Term, 1st Term, 2nd Term, 3rd Term', // NEW
+            'term' => 'required|string|in:First Term,Second Term,Third Term', // NEW
             'remarks' => 'nullable|string',
         ]);
 
         if($result->subject_id != $validated['subject_id']){
-                return back()->with('error', 'A score for this assessment already exists for this student.')
+                return back()->with('error', 'An assessment for this subject does not exists for this student.')
                         ->withInput();  
         }
 
@@ -167,7 +158,7 @@ class ScoreController extends Controller
             'assessment_type' => $validated['assessment_type'],
             'assessment_date' => $validated['assessment_date'],
             'academic_year' => $validated['academic_year'],
-             'term' => $validated['term'], // NEW
+            'term' => $validated['term'], // NEW
             'remarks' => $validated['remarks'] ?? null,
         ]);
 
@@ -252,12 +243,14 @@ class ScoreController extends Controller
                           ->first();
 
             if ($existing) {
+
                 $existing->update([
                     'score' => $score,
                     'max_score' => $validated['max_score'],
                     'percentage' => round($percentage, 2),
                 ]);
                 $updated++;
+
             } else {
                 Result::create([
                     'student_id' => $studentId,
@@ -353,6 +346,8 @@ class ScoreController extends Controller
                 'created_by_role' => 'admin', // or 'admin'
                 'created_by' => \Illuminate\Support\Facades\Auth::id(),
                 'is_published' => false, // Hide it from students
+                'term' => $term,
+                'academic_year' => $year,
             ]);
         }
 

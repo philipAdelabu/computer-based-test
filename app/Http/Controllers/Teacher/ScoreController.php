@@ -129,20 +129,11 @@ class ScoreController extends Controller
             );
 
             // 2. Check for duplicate
-         $exists_ = Result::where('student_id', $validated['student_id'])
+         $exists = Result::where('student_id', $validated['student_id'])
                     ->where('exam_id', $exam->id)
                     ->exists();
 
-
-        // Check for duplicate
-        $exists = Result::where('student_id', $validated['student_id'])
-                        ->where('subject_id', $validated['subject_id'])
-                        ->where('assessment_type', $validated['assessment_type'])
-                        ->whereDate('assessment_date', $validated['assessment_date'])
-                        ->where('term', $validated['term']) // NEW
-                        ->exists();
-
-        if ($exists_ || $exists) {
+        if ($exists) {
             return back()->with('error', 'A score for this assessment already exists for this student on this date.')
                          ->withInput();
         }
@@ -153,6 +144,7 @@ class ScoreController extends Controller
             'student_id' => $validated['student_id'],
             'subject_id' => $validated['subject_id'],
             'assessment_type' => $validated['assessment_type'],
+            'exam_id' => $exam->id, 
             'score' => $validated['score'],
             'max_score' => $validated['max_score'],
             'percentage' => round($percentage, 2),
@@ -208,7 +200,7 @@ class ScoreController extends Controller
         }
 
          if($result->subject_id != $validated['subject_id']){
-                return back()->with('error', 'A score for this assessment already exists for this student.')
+                return back()->with('error', 'An assessment for this subject does not exists for this student.')
                         ->withInput();  
         }
 
@@ -452,6 +444,8 @@ class ScoreController extends Controller
                 'created_by_role' => 'teacher', // or 'admin'
                 'created_by' => \Illuminate\Support\Facades\Auth::id(),
                 'is_published' => false, // Hide it from students
+                'term' => $term,
+                'academic_year' => $year,
             ]);
         }
 

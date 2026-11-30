@@ -115,7 +115,7 @@
                         <div class="alert {{ $passed ? 'alert-success' : 'alert-danger' }}">
                             <i class="bi {{ $passed ? 'bi-check-circle' : 'bi-x-circle' }} me-2"></i>
                             @if($passed)
-                                Congratulations! You passed the exam.
+                                Congratulations! You passed the assessment.
                             @else
                                 You did not meet the passing score of {{ $result->exam->passing_score }}%.
                             @endif

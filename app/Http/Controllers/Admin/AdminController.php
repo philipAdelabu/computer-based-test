@@ -672,38 +672,36 @@ public function processAdmission(Request $request)
         ->with('success', "{$updatedCount} student(s) have been successfully admitted to {$nextClass->name}.");
 }
 
-  // ============ STUDENT SHOW ============
-public function showStudent($id)
-{
-    // Eager load everything needed for the profile
-    $student = Student::with([
-        'user', 
-        'class',
-        'results.subject',
-        'results.exam',
-        'examAttempts.exam.subject',
-        'reportCards'
-    ])->findOrFail($id);
+    // ============ STUDENT SHOW ============
+    public function showStudent($id)
+    {
+        // Eager load everything needed for the profile
+        $student = Student::with([
+            'user', 
+            'class',
+            'results.subject',
+            'results.exam',
+            'examAttempts.exam.subject',
+            'reportCards'
+        ])->findOrFail($id);
 
-    // Get the subjects assigned to the student's class
-    $subjects = $student->subjects()->with('teacher')->get();
+        // Get the subjects assigned to the student's class
+        $subjects = $student->subjects()->with('teacher')->get();
 
-  
+        // Calculate average score from all results
+        $averageScore = $student->results->avg('percentage') ?? 0;
+        $totalExams = $student->examAttempts->where('status', 'submitted')->count();
+        $passedExams = $student->examAttempts->where('status', 'submitted')
+            ->filter(function($attempt) {
+                return $attempt->exam && $attempt->score >= ($attempt->exam->total_score * ($attempt->exam->benchmark / 100));
+            })->count();
 
-    // Calculate average score from all results
-    $averageScore = $student->results->avg('percentage') ?? 0;
-    $totalExams = $student->examAttempts->where('status', 'submitted')->count();
-    $passedExams = $student->examAttempts->where('status', 'submitted')
-        ->filter(function($attempt) {
-            return $attempt->exam && $attempt->score >= ($attempt->exam->total_score * ($attempt->exam->benchmark / 100));
-        })->count();
+        return view('admin.students.show', compact(
+            'student', 'subjects', 'averageScore', 'totalExams', 'passedExams'
+        ));
+    }
 
-    return view('admin.students.show', compact(
-        'student', 'subjects', 'averageScore', 'totalExams', 'passedExams'
-    ));
-}
-
-        // ============ TEACHER SHOW ============
+        // ============ TEACHER SHOW ============s
         public function showTeacher($id)
         {
             // Eager load subjects they teach and the classes

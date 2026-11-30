@@ -147,7 +147,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($results as $result)
+                    @forelse($results as $result) 
                         <tr>
                             <td>{{ $loop->iteration + ($results->currentPage() - 1) * $results->perPage() }}</td>
                             <td>

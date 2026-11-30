@@ -602,6 +602,7 @@ public function exams(Request $request)
             'subject_id' => $attempt->exam->subject_id,
             'exam_id' => $attempt->exam->id,
             'assessment_type' => $examMode === 'theory' ? 'Theory assessment' : 'CBT Assessment',
+            'term' => $attempt->exam->term, 
             'score' => $score,
             'max_score' => $totalScore, 
             'percentage' => round($percentage, 2),

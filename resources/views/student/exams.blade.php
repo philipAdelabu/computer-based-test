@@ -219,7 +219,7 @@
                                             <button type="button" class="btn btn-outline-info w-100 mt-3 start-exam-btn" 
                                                     data-exam-id="{{ $test->id }}"
                                                     data-exam-title="{{ $test->title }}"
-                                                    data-instruction="{{ $exam->instructions }}"
+                                                    data-instruction="{{ $test->instructions }}"
                                                     data-exam-type="test"
                                                     data-student-num="{{ Auth::user()->student->admission_number }}">
                                                 <i class="bi bi-play-circle"></i> Retake Test
@@ -230,7 +230,7 @@
                                   <button type="button" class="btn btn-info w-100 mt-3 start-exam-btn" 
                                         data-exam-id="{{ $test->id }}"
                                         data-exam-title="{{ $test->title }}"
-                                        data-instruction="{{ $exam->instructions }}"
+                                        data-instruction="{{ $test->instructions }}"
                                         data-exam-type="test"
                                         data-student-num="{{ Auth::user()->student->admission_number }}">
                                     <i class="bi bi-play-circle"></i> Start Test

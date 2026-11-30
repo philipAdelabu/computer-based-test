@@ -89,6 +89,16 @@ class ExamController extends Controller
             'show_answers_after_completion' => 'boolean',
         ]);
 
+         $examExits = \App\Models\Exam::where('subject_id', $validated['subject_id'])
+            ->where('term', $validated['term'])
+            ->where('academic_year', $validated['academic_year'])
+            ->where('assessment_type', $validated['assessment_type'])
+            ->first();
+        if($examExits){
+              return back()->with('error', 'This assessment type already exists.')
+                        ->withInput();
+        }
+
         // Verify questions belong to subject and deduplicate
         $questionIds = array_unique($validated['question_ids']);
         $questions = Question::whereIn('id', $questionIds)
@@ -190,26 +200,27 @@ class ExamController extends Controller
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'assessment_type' => 'required|in:test,exam',
-            'max_marks' => 'required|integer|min:1|max:200',
-            'benchmark' => 'required|integer|min:0|max:100',
-            'term' => 'required|string|max:50',
-            'academic_year' => 'required|integer|min:2020|max:2100',
+            'max_marks' => 'nullable||integer|min:1|max:200',
+            'benchmark' => 'nullable||integer|min:0|max:100',
             'description' => 'nullable|string',
             'subject_id' => 'required|exists:subjects,id',
-            'duration_minutes' => 'required|integer|min:5|max:180',
-            'schedule_type' => 'required|in:no_date,single_date,date_range',
+            'duration_minutes' => 'nullable|required|integer|min:5|max:180',
+            'schedule_type' => 'nullable|in:no_date,single_date,date_range',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after:start_date',
             'available_from' => 'nullable|date',
             'available_to' => 'nullable|date|after:available_from',
             'instructions' => 'nullable|string',
-            'question_ids' => 'required|array|min:1',
-            'question_ids.*' => 'exists:questions,id',
-            'is_published' => 'boolean',
-            'max_attempts' => 'integer|min:1|max:10',
-            'show_answers_after_completion' => 'boolean',
+            'question_ids' => 'nullable||array|min:1',
+            'question_ids.*' => 'nullable|exists:questions,id',
+            'is_published' => 'nullable|boolean',
+            'max_attempts' => 'nullable|integer|min:1|max:10',
+            'show_answers_after_completion' => 'nullable|boolean',
         ]);
+       
+           if ($exam->subject_id != $validated['subject_id']) {
+            return back()->with('error', 'Cannot update an assessment with a different Subject.');
+        }
 
         $questionIds = array_unique($validated['question_ids']);
         $questions = Question::whereIn('id', $questionIds)
@@ -220,24 +231,18 @@ class ExamController extends Controller
         $totalScore = $questions->sum('score');
 
         $examData = [
-            'title' => $validated['title'],
-            'assessment_type' => $validated['assessment_type'],
-            'max_marks' => $validated['max_marks'],
-            'benchmark' => $validated['benchmark'],
-            'term' => $validated['term'],
-            'academic_year' => $validated['academic_year'],
-            'description' => $validated['description'] ?? null,
-            'subject_id' => $validated['subject_id'],
+             'title' => $validated['title'],
+            'description' => $validated['description'],
             'duration_minutes' => $validated['duration_minutes'],
             'total_questions' => $totalQuestions,
             'total_score' => $totalScore,
-            'schedule_type' => $validated['schedule_type'],
-            'instructions' => $validated['instructions'] ?? null,
+            'start_date' => Carbon::parse($validated['start_date']),
+            'end_date' => Carbon::parse($validated['end_date']),
+            'instructions' => $validated['instructions'],
             'is_published' => $validated['is_published'] ?? false,
-            'max_attempts' => $validated['max_attempts'] ?? 1,
-            'passing_score' => $validated['benchmark'],
-            'show_answers_after_completion' => $validated['show_answers_after_completion'] ?? false,
         ];
+
+        /*
 
         switch ($validated['schedule_type']) {
             case 'single_date':
@@ -260,7 +265,7 @@ class ExamController extends Controller
                 $examData['available_from'] = null;
                 $examData['available_to'] = null;
                 break;
-        }
+        }  */
 
         $exam->update($examData);
 
@@ -331,5 +336,45 @@ class ExamController extends Controller
                           ->with('user')
                           ->get(['id', 'user_id', 'admission_number']);
         return response()->json($students);
+    }
+
+
+     /**
+     * Finds an existing Exam/Test for the given criteria, or creates a new placeholder one.
+     */
+    private function findOrCreateAssessment($subjectId, $term, $year, $type, $maxScore)
+    {
+        // Try to find an existing assessment of this type
+        $exam = \App\Models\Exam::where('subject_id', $subjectId)
+            ->where('term', $term)
+            ->where('academic_year', $year)
+            ->where('assessment_type', $type)
+            ->first();
+
+        if (!$exam) {
+            // Create a placeholder Exam if it doesn't exist
+            $typeLabel = $type === 'test' ? 'Continuous Assessment' : 'Examination';
+            
+            $exam = \App\Models\Exam::create([
+                'title' => "{$term} {$year} {$typeLabel}",
+                'assessment_type' => $type,
+                'exam_mode' => 'objective', // Default
+                'subject_id' => $subjectId,
+                'duration_minutes' => 60,
+                'total_questions' => 0,
+                'total_score' => $maxScore, // Store the max mark here
+                'max_marks' => $maxScore,
+                'benchmark' => 50,
+                'schedule_type' => 'no_date',
+                'status' => 'active',
+                'created_by_role' => 'admin', // or 'admin'
+                'created_by' => \Illuminate\Support\Facades\Auth::id(),
+                'is_published' => false, // Hide it from students
+                'term' => $term,
+                'academic_year' => $year,
+            ]);
+        }
+
+        return $exam;
     }
 }

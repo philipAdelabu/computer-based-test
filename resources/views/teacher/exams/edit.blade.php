@@ -1,13 +1,13 @@
 <!-- resources/views/teacher/exams/edit.blade.php -->
 @extends('layouts.app')
 
-@section('title', 'Edit Exam')
+@section('title', 'Edit Assessment')
 
 @section('sidebar')
     @include('teacher.partials.sidebar')
 @endsection
 
-@section('page-title', 'Edit Exam')
+@section('page-title', 'Edit Assessment')
 
 @section('content')
 <div class="row">
@@ -27,7 +27,7 @@
                     
                     <div class="row mb-3">
                         <div class="col-md-8">
-                            <label class="form-label fw-semibold">Exam Title <span class="text-danger">*</span></label>
+                            <label class="form-label fw-semibold">Assessment Title <span class="text-danger">*</span></label>
                             <input type="text" name="title" class="form-control @error('title') is-invalid @enderror" 
                                    value="{{ old('title', $exam->title) }}" placeholder="e.g., Mathematics Mid-Term Exam" required>
                             @error('title')
@@ -63,7 +63,7 @@
                         <div class="col-md-6">
                             <label class="form-label fw-semibold">Start Date & Time <span class="text-danger">*</span></label>
                             <input type="datetime-local" name="start_date" class="form-control @error('start_date') is-invalid @enderror" 
-                                   value="{{ old('start_date', $exam->start_date->format('Y-m-d\TH:i')) }}" required>
+                                   value="{{ $exam->start_date ?  old('start_date', $exam->start_date->format('Y-m-d\TH:i')) : null }}" required>
                             @error('start_date')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -71,7 +71,7 @@
                         <div class="col-md-6">
                             <label class="form-label fw-semibold">End Date & Time <span class="text-danger">*</span></label>
                             <input type="datetime-local" name="end_date" class="form-control @error('end_date') is-invalid @enderror" 
-                                   value="{{ old('end_date', $exam->end_date->format('Y-m-d\TH:i')) }}" required>
+                                   value="{{ $exam->start_date ?  old('end_date', $exam->end_date->format('Y-m-d\TH:i')) : null }}" required>
                             @error('end_date')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -96,7 +96,7 @@
                                     <span id="publishLabel">{{ old('is_published', $exam->is_published) ? 'Published (Visible to students)' : 'Draft (Not visible to students)' }}</span>
                                 </label>
                             </div>
-                            <small class="text-muted">Publish to make the exam visible to students</small>
+                            <small class="text-muted">Publish to make the assessment visible to students</small>
                         </div>
                     </div>
                     
@@ -131,12 +131,12 @@
                     
                     <div class="alert alert-warning">
                         <i class="bi bi-exclamation-triangle"></i>
-                        <strong>Note:</strong> Editing an exam that has already been attempted by students may affect their results.
+                        <strong>Note:</strong> Editing an assessment that has already been attempted by students may affect their results.
                     </div>
                     
                     <div class="text-center mt-4">
                         <button type="submit" class="btn btn-primary btn-lg px-5" id="submitBtn">
-                            <i class="bi bi-save"></i> Update Exam
+                            <i class="bi bi-save"></i> Update Assessment
                         </button>
                         <a href="{{ route('teacher.exams') }}" class="btn btn-secondary btn-lg px-5">Cancel</a>
                     </div>
