@@ -13,7 +13,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <a href="{{ route('admin.subjects.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-circle"></i> Add to Pool
+            <i class="bi bi-plus-circle"></i> Add Subject
         </a>
         <a href="{{ route('admin.subjects.assign') }}" class="btn btn-success">
             <i class="bi bi-link-45deg"></i> Assign to Class

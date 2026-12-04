@@ -120,11 +120,17 @@ class Exam extends Model
      * e.g., if test is out of 20 questions totaling 100 points but max_marks is 30,
      * convert to a score out of 30
      */
-    public function convertScoreToMaxMarks($rawScore)
-    {
-        if ($this->total_score == 0) return 0;
-        return round(($rawScore / $this->total_score) * $this->max_marks, 2);
-    }
+  // FIXED CODE
+        public function convertScoreToMaxMarks($rawScore, $rawMax = null)
+        {
+            // If a rawMax is provided (for manual uploads), use it. 
+            // Otherwise, fall back to the exam's total_score (for CBT).
+            $sourceMax = $rawMax ?? $this->total_score;
+            
+            if ($sourceMax == 0) return 0;
+            
+            return round(($rawScore / $sourceMax) * $this->max_marks, 2);
+        }
 
     // Relationships
     public function subject()

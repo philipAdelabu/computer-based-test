@@ -263,15 +263,34 @@
                 <tbody>
                     @forelse($reportCard->subject_scores as $score)
 
-                        @php
-                            // Extract the saved term data
+                          @php
                             $termScores = $score['term_scores'] ?? [];
                             
                             $firstTerm  = $termScores['first'] ?? null;
                             $secondTerm = $termScores['second'] ?? null;
                             $thirdTerm  = $termScores['third'] ?? null;
 
-                            // Helper function to safely format the output
+                            // Helper to calculate the DISPLAY score from the RAW saved score
+                            $getDisplay = function($termData) use ($caWeight, $examWeight) {
+                                if (!$termData || !isset($termData['total'])) return null;
+                                
+                                $rawCa = $termData['raw_ca'] ?? 0;
+                                $rawCaMax = $termData['raw_ca_max'] ?? 1;
+                                $rawExam = $termData['raw_exam'] ?? 0;
+                                $rawExamMax = $termData['raw_exam_max'] ?? 1;
+                                
+                                return [
+                                    'ca' => $rawCaMax > 0 ? round(($rawCa / $rawCaMax) * $caWeight, 1) : 0,
+                                    'exam' => $rawExamMax > 0 ? round(($rawExam / $rawExamMax) * $examWeight, 1) : 0,
+                                    'total' => $termData['total'],
+                                    'grade' => $termData['grade']
+                                ];
+                            };
+
+                            $firstTerm = $getDisplay($firstTerm);
+                            $secondTerm = $getDisplay($secondTerm);
+                            $thirdTerm = $getDisplay($thirdTerm);
+
                             $format = function($val) { return ($val !== null && $val !== '') ? number_format($val, 1) : '—'; };
                         @endphp
 
