@@ -280,7 +280,7 @@
                                                             style="max-height: 100px; max-width: 100%; object-fit: contain;" 
                                                             class="rounded bg-white p-1 border">
                                                     @elseif($optionText)
-                                                        {{ $optionText }}
+                                                        <span>{!! \Purifier::clean($option) !!}</span> 
                                                     @endif
                                                     
                                                     <div class="ms-auto ms-3">

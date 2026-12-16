@@ -103,8 +103,8 @@
                     
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Instructions for Students</label>
-                        <textarea name="instructions" class="form-control @error('instructions') is-invalid @enderror" 
-                                  rows="4" placeholder="Enter any special instructions for students taking this exam">{{ old('instructions', $exam->instructions) }}</textarea>
+                        <textarea id="questionTextEditor" name="instructions" class="form-control rich-editor @error('instructions') is-invalid @enderror" 
+                                  rows="6" placeholder="Enter any special instructions for students taking this exam">{{ old('instructions', $exam->instructions) }}</textarea>
                         @error('instructions')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -315,3 +315,5 @@ $(document).ready(function() {
 });
 </script>
 @endpush
+
+@include('partials.rich-editor')

@@ -279,7 +279,7 @@
                                                     @foreach($question->options as $index => $option)
                                                         <div>
                                                             <strong>{{ chr(65 + $index) }}.</strong> 
-                                                            {{ Str::limit($option, 25) }}
+                                                           {!! \Purifier::clean(Str::limit($option, 25)) !!}
                                                         </div>
                                                     @endforeach
                                                 @elseif($question->option_images && is_array($question->option_images))

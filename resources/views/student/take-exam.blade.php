@@ -174,7 +174,7 @@
                                         @if($optionImage)
                                             <img src="{{ asset($optionImage) }}" alt="Option {{ $letter }}" class="option-img">
                                         @elseif($optionText)
-                                            <span class="fs-6">{{ $optionText }}</span>
+                                            <span class="fs-6">{!! \Purifier::clean($optionText) !!}</span>
                                         @endif
                                     </label>
                                 </div>

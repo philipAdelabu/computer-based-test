@@ -63,7 +63,7 @@
                     <!-- Question Text -->
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Question Text <span class="text-danger">*</span></label>
-                        <textarea name="question_text" class="form-control rich-editor" rows="4" required>{{ old('question_text', $question->question_text) }}</textarea>
+                        <<textarea  id="questionTextEditor"  name="question_text" class="form-control rich-editor" rows="6" required>{{ old('question_text', $question->question_text) }}</textarea>
                     </div>
                     
                     <!-- Question Image -->
@@ -104,8 +104,7 @@
                                     <div class="option-row mb-2">
                                         <div class="input-group">
                                             <span class="input-group-text">{{ chr(65 + $index) }}</span>
-                                            <input type="text" name="options[]" class="form-control option-text-input" 
-                                                   placeholder="Option {{ chr(65 + $index) }}" value="{{ $option }}" onkeyup="refreshDropdown()">
+                                            <textarea name="options[]" id="optionTextEditor_{{ $index }}" class="form-control rich-editor option-text-input" rows="2">{{ $option }}</textarea>
                                             <input type="file" name="option_images[{{ $index }}]" class="form-control option-image-input d-none" accept="image/*">
                                             
                                             @if($index >= 4)
@@ -161,111 +160,130 @@
 </div>
 @endsection
 
+
+
 @push('scripts')
 <script>
-    // 1. Initialize state on load
+    // Initialize everything on DOM load
     document.addEventListener('DOMContentLoaded', function() {
-        const hasImages = document.getElementById('toggleImageOptions').checked;
-        if (hasImages) {
+      //  toggleQuestionType();
+        if (document.getElementById('toggleImageOptions').checked) {
             toggleOptionMode();
         } else {
-            refreshDropdown();
+           refreshDropdown();
         }
-        toggleQuestionType();
     });
 
-    // 2. Toggle Theory vs Objective
+    // Toggle Theory vs Objective
     function toggleQuestionType() {
         const isTheory = document.getElementById('typeTheory').checked;
         const objectiveFields = document.getElementById('objectiveFields');
-        const theoryFields = document.getElementById('theoryFields');
-        const objectiveScore = objectiveFields.querySelector('input[name="score"]');
-        const theoryScore = document.getElementById('scoreTheory');
+        const theoryScoreField = document.getElementById('theoryScoreField');
+        const objectiveInputs = objectiveFields.querySelectorAll('input, select, textarea');
+        const scoreObjective = document.getElementById('scoreObjectiveInput');
+        const scoreTheory = document.getElementById('scoreTheoryInput');
 
         if (isTheory) {
             objectiveFields.style.display = 'none';
-            objectiveFields.querySelectorAll('input, select').forEach(el => el.disabled = true);
-            
-            theoryFields.style.display = 'block';
-            theoryScore.disabled = false;
-            theoryScore.required = true;
-            theoryScore.value = objectiveScore.value; // Sync score
+            objectiveInputs.forEach(input => input.disabled = true);
+            theoryScoreField.style.display = 'block';
+            scoreTheory.required = true;
+            scoreTheory.disabled = false;
+            if (scoreObjective) scoreTheory.value = scoreObjective.value;
         } else {
             objectiveFields.style.display = 'block';
-            objectiveFields.querySelectorAll('input, select').forEach(el => el.disabled = false);
-            
-            theoryFields.style.display = 'none';
-            theoryScore.disabled = true;
-            theoryScore.required = false;
-            objectiveScore.value = theoryScore.value; // Sync score
+            objectiveInputs.forEach(input => input.disabled = false);
+            theoryScoreField.style.display = 'none';
+            scoreTheory.required = false;
+            scoreTheory.disabled = true;
+            if (scoreObjective && scoreTheory.value) scoreObjective.value = scoreTheory.value;
         }
     }
 
-    // 3. Toggle Text vs Image Options
-    function toggleOptionMode() {
+    // Toggle Text vs Image Options
+   function toggleOptionMode() {
         const useImages = document.getElementById('toggleImageOptions').checked;
         const textInputs = document.querySelectorAll('.option-text-input');
         const imageInputs = document.querySelectorAll('.option-image-input');
-        const existingPreviews = document.querySelectorAll('.option-existing-image');
         
         if (useImages) {
-            textInputs.forEach(input => { input.classList.add('d-none'); input.disabled = true; });
-            imageInputs.forEach(input => { input.classList.remove('d-none'); input.disabled = false; });
-            existingPreviews.forEach(preview => preview.classList.remove('d-none'));
+            // Hide TinyMCE editors
+            textInputs.forEach(input => {
+                input.classList.add('d-none');
+                input.disabled = true;
+                const editor = tinymce.get(input.id);
+                if (editor) editor.hide(); // Hide the TinyMCE iframe wrapper
+            });
+            imageInputs.forEach(input => { 
+                input.classList.remove('d-none'); 
+                input.disabled = false; 
+            });
         } else {
-            textInputs.forEach(input => { input.classList.remove('d-none'); input.disabled = false; });
-            imageInputs.forEach(input => { input.classList.add('d-none'); input.disabled = true; });
-            existingPreviews.forEach(preview => preview.classList.add('d-none'));
+            // Show TinyMCE editors
+            textInputs.forEach(input => {
+                input.classList.remove('d-none');
+                input.disabled = false;
+                const editor = tinymce.get(input.id);
+                if (editor) editor.show(); // Show the TinyMCE iframe wrapper
+            });
+            imageInputs.forEach(input => { 
+                input.classList.add('d-none'); 
+                input.disabled = true; 
+            });
         }
         refreshDropdown();
     }
 
-    // 4. Refresh Dropdown
+    // Refresh the Correct Answer Dropdown
     function refreshDropdown() {
         const select = document.getElementById('correctAnswerSelect');
         if (!select) return;
         
         const isImageMode = document.getElementById('toggleImageOptions').checked;
         const textInputs = document.querySelectorAll('.option-text-input');
-        
-        // Get the saved correct answer from PHP (it's the index: 0, 1, 2, 3)
-        const currentValue = "{{ old('correct_answer', $question->correct_answer) }}";
+        const currentValue = select.value;
         
         select.innerHTML = '<option value="">-- Select Correct Option --</option>';
         
         textInputs.forEach((input, index) => {
             const letter = String.fromCharCode(65 + index);
-            let display = isImageMode ? `${letter}. (Image Option)` : `${letter}. ${input.value || '(Empty)'}`;
+            // Since it's now a rich editor, we just use the letter for the dropdown
+            let display = isImageMode ? `${letter}. (Image Option)` : `${letter}. Option Text`;
             
             const opt = document.createElement('option');
-            opt.value = index; // Always submit the index (0, 1, 2...)
+            opt.value = index; // Save index (0, 1, 2, 3)
             opt.textContent = display;
             
-            // If the saved correct answer matches this index, select it
             if (opt.value == currentValue) opt.selected = true;
             select.appendChild(opt);
         });
     }
 
-    // 5. Options Manager
+    // Options Manager (Add/Remove)
     $(document).ready(function() {
-        let optionCount = {{ is_array(old('options', $question->options)) ? count(old('options', $question->options)) : 4 }};
+        let optionCount = 4;
 
-        $('#add-option').on('click', function() {
+       $('#add-option').on('click', function() {
             if (optionCount >= 6) { alert('Maximum 6 options allowed.'); return; }
             
             const letter = String.fromCharCode(65 + optionCount);
+            const newId = 'optionTextEditor_' + optionCount;
+            
             const html = `
-                <div class="option-row mb-2">
-                    <div class="input-group">
-                        <span class="input-group-text">${letter}</span>
-                        <input type="text" name="options[]" class="form-control option-text-input" placeholder="Option ${letter}" onkeyup="refreshDropdown()">
-                        <input type="file" name="option_images[${optionCount}]" class="form-control option-image-input d-none" accept="image/*">
-                        <button type="button" class="btn btn-outline-danger remove-option"><i class="bi bi-x"></i></button>
-                    </div>
+                <div class="option-row mb-3">
+                    <label class="form-label small fw-bold">${letter}.</label>
+                    <textarea name="options[]" id="${newId}" class="form-control rich-editor option-text-input" rows="2"></textarea>
+                    <input type="file" name="option_images[${optionCount}]" class="form-control option-image-input d-none" accept="image/*">
+                    <button type="button" class="btn btn-sm btn-outline-danger mt-2 remove-option">Remove Option</button>
                 </div>
             `;
             $('#options-container').append(html);
+            
+            // Initialize TinyMCE for the newly added textarea
+            if (typeof initRichEditor === 'function') {
+                initRichEditor('#' + newId);
+            }
+            
             optionCount++;
             refreshDropdown();
         });

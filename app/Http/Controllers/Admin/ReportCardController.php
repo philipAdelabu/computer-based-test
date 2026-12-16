@@ -213,4 +213,268 @@ public function update(Request $request, $id)
                 );
         }
 
+
+        /**
+         * Show the form to select Class, Term, and Year for the Score Sheet
+         */
+           public function scoreSheetForm()
+{
+    $classes = \App\Models\ClassModel::orderBy('name')->get();
+    $terms = ['All Terms (Full Session)', 'First Term', 'Second Term', 'Third Term'];
+    $years = \App\Models\ReportCard::select('academic_year')->distinct()->orderBy('academic_year', 'desc')->pluck('academic_year');
+    
+    if ($years->isEmpty()) {
+        $years = collect([date('Y')]);
+    }
+
+    return view('admin.score-sheet.index', compact('classes', 'terms', 'years'));
+}
+
+ public function generateScoreSheet(Request $request)
+{
+    $validated = $request->validate([
+        'class_id' => 'required|exists:classes,id',
+        'term' => 'required|string',
+        'academic_year' => 'required|integer',
+        'display_mode' => 'nullable|in:detailed,compact',
+        'auto_split_print' => 'nullable|boolean',
+    ]);
+
+    $class = \App\Models\ClassModel::with(['classTeacher'])->findOrFail($validated['class_id']);
+    $term = $validated['term'];
+    $year = $validated['academic_year'];
+    $isAllTerms = ($term === 'All Terms (Full Session)');
+    $displayMode = $validated['display_mode'] ?? 'detailed';
+    $autoSplitPrint = $request->boolean('auto_split_print');
+
+    // Get students and subjects
+    $students = \App\Models\Student::where('class_id', $class->id)
+        ->where('status', 'active')
+        ->with('user')
+        ->orderBy('admission_number')
+        ->get();
+
+    $subjects = \App\Models\Subject::where('class_id', $class->id)
+        ->orderBy('name')
+        ->get();
+
+    // Build the report card map
+    $studentReportMap = [];
+
+    if ($isAllTerms) {
+        // ALL TERMS: Fetch every report card for the year, group by student_id and term
+        $allRCs = \App\Models\ReportCard::where('class_id', $class->id)
+            ->where('academic_year', $year)
+            ->get();
+
+        foreach ($allRCs as $rc) {
+            $studentReportMap[$rc->student_id][$rc->term] = $rc;
+        }
+    } else {
+        // SINGLE TERM: Fetch only the report cards for the selected term
+        $termRCs = \App\Models\ReportCard::where('class_id', $class->id)
+            ->where('academic_year', $year)
+            ->where('term', $term)
+            ->get();
+
+        foreach ($termRCs as $rc) {
+            $studentReportMap[$rc->student_id] = ['_single' => $rc];
+        }
+    }
+
+    if (empty($studentReportMap)) {
+        return back()->with('error', 'No report cards found for this selection. Please generate report cards first.');
+    }
+
+    $matrix = [];
+    $subjectTotals = [];
+    $termKeys = $isAllTerms ? ['first', 'second', 'third'] : [strtolower(str_replace(' ', '', $term))];
+
+    foreach ($students as $student) {
+        if (!isset($studentReportMap[$student->id])) continue;
+
+        $studentRCs = $studentReportMap[$student->id];
+        $latestRC = null;
+        
+        // Determine the primary RC to use for subject snapshots
+        if ($isAllTerms) {
+            $termOrder = ['First Term' => 1, 'Second Term' => 2, 'Third Term' => 3];
+            $latestPriority = 0;
+            foreach ($studentRCs as $tName => $rc) {
+                $priority = $termOrder[$tName] ?? 0;
+                if ($priority > $latestPriority) {
+                    $latestPriority = $priority;
+                    $latestRC = $rc;
+                }
+            }
+        } else {
+            $latestRC = $studentRCs['_single'];
+        }
+
+        if (!$latestRC) continue;
+
+        // Compute session totals
+        $sessionTotal = 0;
+        $sessionMax = 0;
+
+        if ($isAllTerms) {
+            foreach ($studentRCs as $rc) {
+                $sessionTotal += $rc->grand_total ?? 0;
+                $sessionMax += $rc->grand_max ?? 0;
+            }
+        } else {
+            $sessionTotal = $latestRC->grand_total ?? 0;
+            $sessionMax = $latestRC->grand_max ?? 0;
+        }
+
+        $sessionPercentage = $sessionMax > 0 
+            ? round(($sessionTotal / $sessionMax) * 100, 2) 
+            : 0;
+
+        $row = [
+            'student' => $student,
+            'rc' => $latestRC,
+            'session_total' => $sessionTotal,
+            'session_max' => $sessionMax,
+            'session_percentage' => $sessionPercentage,
+            'scores' => [],
+        ];
+
+        // Extract scores per subject
+        foreach ($subjects as $subject) {
+            $scoreData = null;
+            if ($latestRC->subject_scores) {
+                foreach ($latestRC->subject_scores as $sc) {
+                    if (($sc['subject_id'] ?? null) === $subject->id) {
+                        $scoreData = $sc;
+                        break;
+                    }
+                }
+            }
+
+            $row['scores'][$subject->id] = $scoreData;
+
+            // For footer averages
+            if ($scoreData) {
+                if ($isAllTerms && isset($scoreData['session_avg'])) {
+                    $subjectTotals[$subject->id][] = $scoreData['session_avg'];
+                } elseif (!$isAllTerms && isset($scoreData['percentage'])) {
+                    $subjectTotals[$subject->id][] = $scoreData['percentage'];
+                }
+            }
+        }
+
+        $matrix[] = $row;
+    }
+
+    // ============ SORT AND RANK ============
+    if ($isAllTerms) {
+        usort($matrix, function($a, $b) {
+            return $b['session_percentage'] <=> $a['session_percentage'];
+        });
+
+        $position = 1;
+        $prevPercent = null;
+        $actualPos = 1;
+        foreach ($matrix as &$row) {
+            if ($prevPercent !== null && $row['session_percentage'] < $prevPercent) {
+                $position = $actualPos;
+            }
+            $row['position'] = $position;
+            $prevPercent = $row['session_percentage'];
+            $actualPos++;
+        }
+        unset($row);
+    } else {
+        // For single term, use the report card's own position and grand total
+        foreach ($matrix as &$row) {
+            $row['position'] = $row['rc']->position ?? null;
+            // Use the RC's own grade, not a recalculated one
+            $row['session_percentage'] = $row['rc']->overall_percentage ?? 0;
+            $row['session_total'] = $row['rc']->grand_total ?? 0;
+            $row['session_max'] = $row['rc']->grand_max ?? 0;
+        }
+        unset($row);
+    }
+
+    // Calculate per-subject averages
+    $subjectAverages = [];
+    foreach ($subjects as $subject) {
+        $arr = $subjectTotals[$subject->id] ?? [];
+        $subjectAverages[$subject->id] = count($arr) > 0 ? round(array_sum($arr) / count($arr), 1) : null;
+    }
+
+    return view('admin.score-sheet.show', compact(
+        'class', 'term', 'year', 'students', 'subjects', 'matrix', 'subjectAverages',
+        'isAllTerms', 'termKeys', 'displayMode', 'autoSplitPrint'
+    ));
+}
+    
+
+public function exportScoreSheetCSV(Request $request)
+        {
+            $validated = $request->validate([
+                'class_id' => 'required|exists:classes,id',
+                'term' => 'required|string',
+                'academic_year' => 'required|integer',
+            ]);
+
+            $class = \App\Models\ClassModel::findOrFail($validated['class_id']);
+            $students = \App\Models\Student::where('class_id', $class->id)->with('user')->get();
+            $subjects = \App\Models\Subject::where('class_id', $class->id)->orderBy('name')->get();
+            $reportCards = \App\Models\ReportCard::where('class_id', $class->id)
+                ->where('term', $validated['term'])
+                ->where('academic_year', $validated['academic_year'])
+                ->get()->keyBy('student_id');
+
+            $filename = "score_sheet_{$class->name}_{$validated['term']}_{$validated['academic_year']}.csv";
+            $headers = ['Name', 'Admission #'];
+            foreach ($subjects as $subject) {
+                $headers[] = $subject->name . ' CA';
+                $headers[] = $subject->name . ' Exam';
+            }
+            $headers[] = 'Total';
+            $headers[] = 'Average (%)';
+            $headers[] = 'Position';
+            $headers[] = 'Grade';
+
+            $output = fopen('php://memory', 'w');
+            fputs($output, "\xEF\xBB\xBF");
+            fputcsv($output, $headers);
+
+            foreach ($students as $student) {
+                $rc = $reportCards->get($student->id);
+                if (!$rc) continue;
+
+                $row = [$student->user->name, $student->admission_number];
+                foreach ($subjects as $subject) {
+                    $sc = null;
+                    if ($rc->subject_scores) {
+                        foreach ($rc->subject_scores as $s) {
+                            if (($s['subject_id'] ?? null) === $subject->id) {
+                                $sc = $s;
+                                break;
+                            }
+                        }
+                    }
+                    $row[] = $sc['test_score'] ?? '';
+                    $row[] = $sc['exam_score'] ?? '';
+                }
+                $row[] = $rc->grand_total;
+                $row[] = $rc->overall_percentage;
+                $row[] = $rc->position;
+                $row[] = $rc->grade;
+                fputcsv($output, $row);
+            }
+
+            fseek($output, 0);
+            $content = stream_get_contents($output);
+            fclose($output);
+
+            return response($content, 200, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => "attachment; filename=\"$filename\"",
+            ]);
+        }
+
 }

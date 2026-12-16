@@ -184,6 +184,9 @@ Route::get('/students/by-class/{classId}', [AdminController::class, 'getStudents
    Route::get('/students/{id}/subjects', [AdminController::class, 'manageSubjects'])->name('students.subjects');
   Route::post('/students/{id}/subjects', [AdminController::class, 'updateSubjects'])->name('students.subjects.update');
     
+   // Score Sheet
+   Route::get('/score-sheet', [AdminReportCardController::class, 'scoreSheetForm'])->name('score-sheet.index');
+   Route::post('/score-sheet/generate', [AdminReportCardController::class, 'generateScoreSheet'])->name('score-sheet.generate');
   
   });
 

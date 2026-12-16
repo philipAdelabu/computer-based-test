@@ -55,6 +55,12 @@
         </a>
     </li>
     <li class="nav-item">
+        <a class="nav-link {{ request()->routeIs('admin.score-sheet*') ? 'active' : '' }}" 
+        href="{{ route('admin.score-sheet.index') }}">
+            <i class="bi bi-table"></i> Score Sheet
+        </a>
+    </li>
+    <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('admin.settings*') ? 'active' : '' }}" 
         href="{{ route('admin.settings') }}">
             <i class="bi bi-gear-fill"></i> System Settings

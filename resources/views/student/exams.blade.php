@@ -344,7 +344,7 @@
                                     @if($exam->instructions)
                                         <div class="mt-2 p-2 bg-light rounded small">
                                             <i class="bi bi-info-circle text-primary"></i>
-                                            {{ Str::limit($exam->instructions, 80) }}
+                                            {!! Purifier::clean(Str::limit($exam->instructions, 80)) !!}
                                         </div>
                                     @endif
                                 </div>
@@ -382,7 +382,7 @@
                                                    <button type="button" class="btn btn-outline-primary w-100 mt-3 start-exam-btn" 
                                                             data-exam-id="{{ $exam->id }}"
                                                             data-exam-title="{{ $exam->title }}"
-                                                             data-instruction="{{ $exam->instructions }}"
+                                                             data-instruction="{!! \Purifier::clean($exam->instructions) !!}"
                                                             data-exam-type="exam"
                                                             data-student-num="{{ Auth::user()->student->admission_number }}">
                                                         <i class="bi bi-play-circle"></i> Retake Exam
@@ -393,7 +393,7 @@
                                             <button type="button" class="btn btn-primary w-100 mt-3 start-exam-btn" 
                                                     data-exam-id="{{ $exam->id }}"
                                                     data-exam-title="{{ $exam->title }}"
-                                                    data-instruction="{{ $exam->instructions }}"
+                                                    data-instruction="{!! \Purifier::clean($exam->instructions) !!}"
                                                     data-exam-type="exam"
                                                     data-student-num="{{ Auth::user()->student->admission_number }}">
                                                 <i class="bi bi-play-circle"></i> Start Exam
@@ -649,7 +649,7 @@
  <!-- ============================================ -->
 <!-- PRE-EXAM VERIFICATION MODAL                  -->
 <!-- ============================================ -->
-<div class="modal fade" id="verifyExamModal" tabindex="-1" data-bs-backdrop="static" aria-hidden="true">
+<div class="modal modal-lg fade" id="verifyExamModal" tabindex="-1" data-bs-backdrop="static" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
