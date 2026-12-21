@@ -146,6 +146,18 @@
                                        class="btn btn-sm btn-outline-primary" title="View">
                                         <i class="bi bi-eye"></i>
                                     </a>
+
+                                    {{-- NEW: Show Grade Theory button for mixed/theory exams --}}
+                                    @if($exam->questions->where('question_type', 'theory')->count() > 0 
+                                        && $exam->attempts->where('status', 'submitted')->count() > 0)
+                                        <a href="{{ route('admin.theory-grading.index', $exam->id) }}" 
+                                        class="btn btn-sm btn-warning" 
+                                        title="Grade Theory Submissions">
+                                            <i class="bi bi-pencil-square"></i>
+                                           
+                                        </a>
+                                    @endif
+
                                     @if($exam->status !== 'completed' && $exam->status !== 'active')
                                         <a href="{{ route('admin.exams.edit', $exam->id) }}" 
                                            class="btn btn-sm btn-outline-warning" title="Edit">

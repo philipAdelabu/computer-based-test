@@ -40,6 +40,7 @@
                     <tr>
                         <th>#</th>
                         <th>Assessment</th>
+                        <th>Term|Year</th>
                         <th>Type</th>
                         <th>Subject</th>
                         <th>Score</th>
@@ -61,6 +62,9 @@
                                         Max Marks: {{ $result->exam->max_marks }}
                                     </small>
                                 @endif
+                            </td>
+                            <td>
+                               {{$result->exam->academic_year}}|{{$result->exam->term}}
                             </td>
                             <td>
                                 @if($result->exam && $result->exam->assessment_type == 'test')

@@ -194,7 +194,7 @@
                                 @elseif($item['status'] === 'correct') border-success bg-light
                                 @elseif($item['status'] === 'wrong') border-danger bg-light
                                 @else border-warning bg-light
-                                @endif">
+                                @endif"> 
                                 
                                 <div class="d-flex justify-content-between align-items-start mb-2">
                                     <h6 class="mb-0">
@@ -280,7 +280,7 @@
                                                             style="max-height: 100px; max-width: 100%; object-fit: contain;" 
                                                             class="rounded bg-white p-1 border">
                                                     @elseif($optionText)
-                                                        <span>{!! \Purifier::clean($option) !!}</span> 
+                                                        <span>{!! \Purifier::clean($optionText) !!}</span> 
                                                     @endif
                                                     
                                                     <div class="ms-auto ms-3">

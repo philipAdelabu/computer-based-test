@@ -18,13 +18,15 @@ return new class extends Migration
 
             // Intended maximum mark for this slot (e.g., 10 for Test A, 15 for Test B)
             $table->integer('default_marks')->nullable()->after('assessment_slot');
+
+            $table->integer('slot_number')->nullable()->after('assessment_slot');
         });
     }
 
     public function down()
     {
         Schema::table('exams', function (Blueprint $table) {
-            $table->dropColumn(['assessment_slot', 'allow_mixed_questions', 'default_marks']);
+            $table->dropColumn(['assessment_slot', 'allow_mixed_questions', 'default_marks', 'slot_number']);
         });
     }
 };

@@ -149,6 +149,23 @@ class SettingsSeeder extends Seeder
                     'label' => 'Exam Weight (%)',
                     'description' => 'The percentage weight for Exams (e.g., 70 or 60)',
                 ],
+                // In SettingsSeeder.php
+                [
+                    'key' => 'max_test_slots',
+                    'value' => '3',
+                    'type' => 'number',
+                    'group' => 'grading',
+                    'label' => 'Maximum Test Slots',
+                    'description' => 'How many tests can contribute to CA (e.g., 3)',
+                ],
+                [
+                    'key' => 'max_exam_slots',
+                    'value' => '2',
+                    'type' => 'number',
+                    'group' => 'grading',
+                    'label' => 'Maximum Exam Slots',
+                    'description' => 'How many exams can contribute to the final exam (e.g., 2)',
+                ],
                 
         ];
 

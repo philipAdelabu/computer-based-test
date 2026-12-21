@@ -217,18 +217,18 @@ public function update(Request $request, $id)
         /**
          * Show the form to select Class, Term, and Year for the Score Sheet
          */
-           public function scoreSheetForm()
-{
-    $classes = \App\Models\ClassModel::orderBy('name')->get();
-    $terms = ['All Terms (Full Session)', 'First Term', 'Second Term', 'Third Term'];
-    $years = \App\Models\ReportCard::select('academic_year')->distinct()->orderBy('academic_year', 'desc')->pluck('academic_year');
-    
-    if ($years->isEmpty()) {
-        $years = collect([date('Y')]);
-    }
+    public function scoreSheetForm()
+    {
+        $classes = \App\Models\ClassModel::orderBy('name')->get();
+        $terms = ['All Terms (Full Session)', 'First Term', 'Second Term', 'Third Term'];
+        $years = \App\Models\ReportCard::select('academic_year')->distinct()->orderBy('academic_year', 'desc')->pluck('academic_year');
+        
+        if ($years->isEmpty()) {
+            $years = collect([date('Y')]);
+        }
 
-    return view('admin.score-sheet.index', compact('classes', 'terms', 'years'));
-}
+        return view('admin.score-sheet.index', compact('classes', 'terms', 'years'));
+    }
 
  public function generateScoreSheet(Request $request)
 {
@@ -411,70 +411,268 @@ public function update(Request $request, $id)
 }
     
 
-public function exportScoreSheetCSV(Request $request)
-        {
-            $validated = $request->validate([
-                'class_id' => 'required|exists:classes,id',
-                'term' => 'required|string',
-                'academic_year' => 'required|integer',
-            ]);
+    public function exportScoreSheetCSV(Request $request)
+            {
+                $validated = $request->validate([
+                    'class_id' => 'required|exists:classes,id',
+                    'term' => 'required|string',
+                    'academic_year' => 'required|integer',
+                ]);
 
-            $class = \App\Models\ClassModel::findOrFail($validated['class_id']);
-            $students = \App\Models\Student::where('class_id', $class->id)->with('user')->get();
-            $subjects = \App\Models\Subject::where('class_id', $class->id)->orderBy('name')->get();
-            $reportCards = \App\Models\ReportCard::where('class_id', $class->id)
-                ->where('term', $validated['term'])
-                ->where('academic_year', $validated['academic_year'])
-                ->get()->keyBy('student_id');
+                $class = \App\Models\ClassModel::findOrFail($validated['class_id']);
+                $students = \App\Models\Student::where('class_id', $class->id)->with('user')->get();
+                $subjects = \App\Models\Subject::where('class_id', $class->id)->orderBy('name')->get();
+                $reportCards = \App\Models\ReportCard::where('class_id', $class->id)
+                    ->where('term', $validated['term'])
+                    ->where('academic_year', $validated['academic_year'])
+                    ->get()->keyBy('student_id');
 
-            $filename = "score_sheet_{$class->name}_{$validated['term']}_{$validated['academic_year']}.csv";
-            $headers = ['Name', 'Admission #'];
-            foreach ($subjects as $subject) {
-                $headers[] = $subject->name . ' CA';
-                $headers[] = $subject->name . ' Exam';
-            }
-            $headers[] = 'Total';
-            $headers[] = 'Average (%)';
-            $headers[] = 'Position';
-            $headers[] = 'Grade';
-
-            $output = fopen('php://memory', 'w');
-            fputs($output, "\xEF\xBB\xBF");
-            fputcsv($output, $headers);
-
-            foreach ($students as $student) {
-                $rc = $reportCards->get($student->id);
-                if (!$rc) continue;
-
-                $row = [$student->user->name, $student->admission_number];
+                $filename = "score_sheet_{$class->name}_{$validated['term']}_{$validated['academic_year']}.csv";
+                $headers = ['Name', 'Admission #'];
                 foreach ($subjects as $subject) {
-                    $sc = null;
-                    if ($rc->subject_scores) {
-                        foreach ($rc->subject_scores as $s) {
-                            if (($s['subject_id'] ?? null) === $subject->id) {
-                                $sc = $s;
-                                break;
+                    $headers[] = $subject->name . ' CA';
+                    $headers[] = $subject->name . ' Exam';
+                }
+                $headers[] = 'Total';
+                $headers[] = 'Average (%)';
+                $headers[] = 'Position';
+                $headers[] = 'Grade';
+
+                $output = fopen('php://memory', 'w');
+                fputs($output, "\xEF\xBB\xBF");
+                fputcsv($output, $headers);
+
+                foreach ($students as $student) {
+                    $rc = $reportCards->get($student->id);
+                    if (!$rc) continue;
+
+                    $row = [$student->user->name, $student->admission_number];
+                    foreach ($subjects as $subject) {
+                        $sc = null;
+                        if ($rc->subject_scores) {
+                            foreach ($rc->subject_scores as $s) {
+                                if (($s['subject_id'] ?? null) === $subject->id) {
+                                    $sc = $s;
+                                    break;
+                                }
                             }
                         }
+                        $row[] = $sc['test_score'] ?? '';
+                        $row[] = $sc['exam_score'] ?? '';
                     }
-                    $row[] = $sc['test_score'] ?? '';
-                    $row[] = $sc['exam_score'] ?? '';
+                    $row[] = $rc->grand_total;
+                    $row[] = $rc->overall_percentage;
+                    $row[] = $rc->position;
+                    $row[] = $rc->grade;
+                    fputcsv($output, $row);
                 }
-                $row[] = $rc->grand_total;
-                $row[] = $rc->overall_percentage;
-                $row[] = $rc->position;
-                $row[] = $rc->grade;
-                fputcsv($output, $row);
+
+                fseek($output, 0);
+                $content = stream_get_contents($output);
+                fclose($output);
+
+                return response($content, 200, [
+                    'Content-Type' => 'text/csv; charset=UTF-8',
+                    'Content-Disposition' => "attachment; filename=\"$filename\"",
+                ]);
             }
 
-            fseek($output, 0);
-            $content = stream_get_contents($output);
-            fclose($output);
 
-            return response($content, 200, [
-                'Content-Type' => 'text/csv; charset=UTF-8',
-                'Content-Disposition' => "attachment; filename=\"$filename\"",
-            ]);
+            /**
+             * Show detailed slot breakdown for a single student
+             */
+            public function scoreSheetStudentDetail(Request $request, $studentId)
+    {
+        $validated = $request->validate([
+            'term' => 'required|string',
+            'academic_year' => 'required|integer',
+        ]);
+
+        $student = \App\Models\Student::with(['user', 'class'])->findOrFail($studentId);
+        $term = $validated['term'];
+        $year = $validated['academic_year'];
+        $isAllTerms = ($term === 'All Terms (Full Session)');
+
+        $reportCards = \App\Models\ReportCard::where('student_id', $studentId)
+            ->where('academic_year', $year)
+            ->when(!$isAllTerms, fn($q) => $q->where('term', $term))
+            ->get()
+            ->keyBy('term');
+
+        $subjects = $student->subjects()->with('teacher')->orderBy('name')->get();
+
+        $breakdown = [];
+
+        foreach ($subjects as $subject) {
+            $slots = [
+                'tests' => [],
+                'exams' => [],
+                'ca_total' => 0,
+                'exam_total' => 0,
+            ];
+
+            foreach ($reportCards as $rc) {
+                if (!$rc->subject_breakdown) continue;
+
+                foreach ($rc->subject_breakdown as $sb) {
+                    if (($sb['subject_id'] ?? null) !== $subject->id) continue;
+
+                    foreach ($sb['tests'] ?? [] as $test) {
+                        $isAttempted = $test['attempted'] ?? false;
+                        $scaled = $isAttempted ? (float) ($test['scaled_score'] ?? 0) : 0;
+                        $slots['tests'][] = [
+                            'term' => $rc->term,
+                            'title' => $test['title'] ?? 'Test',
+                            'type' => 'Test',
+                            'attempted' => $isAttempted,
+                            'raw_score' => $test['raw_score'] ?? null,
+                            'raw_total' => $test['raw_total'] ?? null, // 🔑 ensure it's passed
+                            'scaled_score' => $test['scaled_score'] ?? null,
+                        ];
+                        if ($isAttempted) $slots['ca_total'] += $scaled;
+                    }
+
+                    foreach ($sb['exams'] ?? [] as $exam) {
+                        $isAttempted = $exam['attempted'] ?? false;
+                        $scaled = $isAttempted ? (float) ($exam['scaled_score'] ?? 0) : 0;
+                        $slots['exams'][] = [
+                            'term' => $rc->term,
+                            'title' => $exam['title'] ?? 'Exam',
+                            'type' => 'Exam',
+                            'attempted' => $isAttempted,
+                            'raw_score' => $exam['raw_score'] ?? null,
+                            'raw_total' => $exam['raw_total'] ?? null,
+                            'scaled_score' => $exam['scaled_score'] ?? null,
+                        ];
+                        if ($isAttempted) $slots['exam_total'] += $scaled;
+                    }
+                }
+            }
+
+            $slots['total'] = $slots['ca_total'] + $slots['exam_total'];
+            $breakdown[$subject->id] = [
+                'subject' => $subject,
+                'slots' => $slots,
+            ];
         }
+
+        return view('admin.score-sheet.student-detail', compact(
+            'student', 'term', 'year', 'isAllTerms', 'breakdown', 'reportCards'
+        ));
+    }
+
+
+            /**
+             * Single-table matrix view for a student across all subjects
+             * Rows = assessment slots (Test 1, Test 2, ..., Exam 1, Exam 2, ...)
+             * Columns = subjects
+             */
+        public function scoreSheetStudentMatrix(Request $request, $studentId)
+    {
+        $validated = $request->validate([
+            'term' => 'required|string',
+            'academic_year' => 'required|integer',
+        ]);
+
+        $student = \App\Models\Student::with(['user', 'class'])->findOrFail($studentId);
+        $term = $validated['term'];
+        $year = $validated['academic_year'];
+        $isAllTerms = ($term === 'All Terms (Full Session)');
+
+        $reportCards = \App\Models\ReportCard::where('student_id', $studentId)
+            ->where('academic_year', $year)
+            ->when(!$isAllTerms, fn($q) => $q->where('term', $term))
+            ->get()
+            ->keyBy('term');
+
+        $subjects = $student->subjects()->with('teacher')->orderBy('name')->get();
+
+        // ============ BUILD ROWS FROM subject_breakdown ============
+        $rows = [];
+        $caTotals = [];
+        $examTotals = [];
+
+        foreach ($subjects as $subject) {
+            $caTotals[$subject->id] = 0;
+            $examTotals[$subject->id] = 0;
+        }
+
+        foreach ($reportCards as $rc) {
+            if (!$rc->subject_breakdown) continue;
+
+            foreach ($rc->subject_breakdown as $sb) {
+                $sid = $sb['subject_id'] ?? null;
+                if (!$sid) continue;
+
+                // Tests
+                foreach ($sb['tests'] ?? [] as $test) {
+                    $key = 'T|' . $rc->term . '|' . ($test['title'] ?? 'Test');
+                    if (!isset($rows[$key])) {
+                        $rows[$key] = [
+                            'label' => $test['title'] ?? 'Test',
+                            'type' => 'Test',
+                            'term' => $rc->term,
+                            'scores' => [],
+                        ];
+                    }
+                    $attempted = $test['attempted'] ?? false;
+                    $scaled = $attempted ? (float) ($test['scaled_score'] ?? 0) : null;
+                    $rows[$key]['scores'][$sid] = [
+                        'attempted' => $attempted,
+                        'score' => $scaled,
+                    ];
+                    if ($attempted) {
+                        $caTotals[$sid] += $scaled;
+                    }
+                }
+
+                // Exams
+                foreach ($sb['exams'] ?? [] as $exam) {
+                    $key = 'E|' . $rc->term . '|' . ($exam['title'] ?? 'Exam');
+                    if (!isset($rows[$key])) {
+                        $rows[$key] = [
+                            'label' => $exam['title'] ?? 'Exam',
+                            'type' => 'Exam',
+                            'term' => $rc->term,
+                            'scores' => [],
+                        ];
+                    }
+                    $attempted = $exam['attempted'] ?? false;
+                    $scaled = $attempted ? (float) ($exam['scaled_score'] ?? 0) : null;
+                    $rows[$key]['scores'][$sid] = [
+                        'attempted' => $attempted,
+                        'score' => $scaled,
+                    ];
+                    if ($attempted) {
+                        $examTotals[$sid] += $scaled;
+                    }
+                }
+            }
+        }
+
+        // Sort rows: tests first, then exams, ordered by term
+        uksort($rows, function($a, $b) {
+            $typeA = str_starts_with($a, 'T|') ? 0 : 1;
+            $typeB = str_starts_with($b, 'T|') ? 0 : 1;
+            if ($typeA !== $typeB) return $typeA <=> $typeB;
+
+            $termOrder = ['First Term' => 1, 'Second Term' => 2, 'Third Term' => 3];
+            $partA = explode('|', $a);
+            $partB = explode('|', $b);
+            return ($termOrder[$partA[1]] ?? 0) <=> ($termOrder[$partB[1]] ?? 0);
+        });
+
+        $grandTotals = [];
+        foreach ($subjects as $subject) {
+            $grandTotals[$subject->id] = ($caTotals[$subject->id] ?? 0) + ($examTotals[$subject->id] ?? 0);
+        }
+
+        return view('admin.score-sheet.student-matrix', compact(
+            'student', 'term', 'year', 'isAllTerms', 'subjects', 'rows',
+            'caTotals', 'examTotals', 'grandTotals'
+        ));
+    }
+
+
 
 }

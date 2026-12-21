@@ -113,11 +113,11 @@
                         <div>
                             <span class="badge bg-info text-dark me-1">{{ $currentQuestion->score }} pt(s)</span>
                             <span class="badge 
-                                @if($currentQuestion->difficulty == 'easy') bg-success
-                                @elseif($currentQuestion->difficulty == 'medium') bg-warning text-dark
+                                @if($currentQuestion->question_type == 'objective') bg-success
+                                @elseif($currentQuestion->question_type == 'theory') bg-warning text-dark
                                 @else bg-danger
                                 @endif">
-                                {{ ucfirst($currentQuestion->difficulty) }}
+                                {{ ucfirst($currentQuestion->question_type) }}
                             </span>
                         </div>
                     </div>
@@ -210,18 +210,20 @@
                         <h6 class="mb-0 fw-bold"><i class="bi bi-grid-3x3-gap-fill"></i> Question Palette</h6>
                     </div>
                     <div class="card-body">
-                        <div class="question-palette mb-3 text-center">
+                        <div  class="question-palette mb-3 text-center">
                             @foreach($questions as $index => $question)
                                 @php
                                     $isAttempted = isset($answers[$question->id]);
                                     $isCurrent = $currentQuestion->id === $question->id;
                                 @endphp
-                                <a href="{{ route('student.exam.continue', $attempt->id) }}?q={{ $question->id }}" 
-                                   class="q-btn 
-                                          {{ $isAttempted ? 'attempted' : 'unattempted' }}
-                                          {{ $isCurrent ? 'current' : '' }}">
-                                    {{ $index + 1 }}
-                                </a>
+                             
+                                    <a  href="{{ route('student.exam.continue', $attempt->id) }}?q={{ $question->id }}" 
+                                    class="q-btn 
+                                            {{ $isAttempted ? 'attempted' : 'unattempted' }}
+                                            {{ $isCurrent ? 'current' : '' }}">
+                                        {{ $index + 1 }}
+                                    </a>
+                                
                             @endforeach
                         </div>
                         
@@ -242,6 +244,73 @@
 
             </div>
         </div>
+
+
+        <hr />
+        <!--  Handling the Theory  -->
+
+
+              @if(count($qTheory) > 0)
+                <div class="card mb-4">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="bi bi-list-check"></i> Question Theory</h6>
+                    </div>
+                    <div class="card-body">
+                        @php $count = 0; @endphp
+                        @foreach($qTheory as $index => $item)
+                            @php
+                                $isTheory = $item['question']->is_theory;
+                                if(!$isTheory) continue;
+                                $count += 1;
+                            @endphp
+                            
+                            <div class="border rounded p-3 mb-3 
+                                @if($isTheory) border-warning bg-light
+                                @else border-warning bg-light
+                                @endif"> 
+                                
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h6 class="mb-0">
+                                        <span class="badge bg-secondary me-2">Q{{ $count }}</span>
+                                        {!! \Purifier::clean($item['question']->question_text) !!}
+                                    </h6>
+                                    <div>
+                                        @if($isTheory)
+                                           
+                                            <span class="badge bg-warning text-dark">
+                                                <i class="bi bi-pencil-square"></i> Theory
+                                            </span>
+                                            <span class="badge bg-info text-dark me-1">{{ $item['question']->score }} pt(s)</span>
+                                        @else
+                                            <span class="badge bg-warning">
+                                                <i class="bi bi-dash-circle"></i> Unknown
+                                            </span>
+                                        @endif
+                                    </div>
+                                </div>
+                                
+                                @if($item['question']->has_image)
+                                    <div class="mb-2">
+                                        <img src="{{ $item['question']->image_url }}" 
+                                             class="img-fluid rounded" 
+                                             style="max-height: 200px;">
+                                    </div>
+                                @endif
+                                
+                                <!-- ============ OPTIONS RENDERING ============ -->
+                                    <div class="mt-3 p-3 bg-white border rounded">
+                                        <strong class="text-primary"><i class="bi bi-pencil-square"></i>Awaiting Student's Answer</strong>
+                                        <div class="mt-2 text-dark" style="white-space: pre-wrap;"> Theory will be marked by teacher.</div>
+                                    </div>
+                              
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+
+        <hr />
 
         <!-- SUBMIT MODAL -->
         <div class="modal fade" id="submitModal" tabindex="-1">
@@ -278,6 +347,43 @@
     @endif
 </div>
 @endsection
+
+ @push('styles')
+<style>
+    .math {
+        font-family: 'Times New Roman', serif;
+        font-style: italic;
+    }
+    .question-text {
+    line-height: 1.6;
+    }
+    .question-text img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 6px;
+    }
+    .question-text table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 10px 0;
+    }
+    .question-text table td,
+    .question-text table th {
+        border: 1px solid #dee2e6;
+        padding: 6px 10px;
+    }
+    .question-text ul,
+    .question-text ol {
+        padding-left: 25px;
+    }
+    .question-text code {
+        background: #f4f4f4;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-family: 'Courier New', monospace;
+    }
+</style>
+@endpush
 
 @push('scripts')
 <script>

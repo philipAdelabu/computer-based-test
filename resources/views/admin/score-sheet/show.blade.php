@@ -1,10 +1,9 @@
-<!-- resources/views/admin/score-sheet/show.blade.php -->
 @extends('layouts.app')
 
 @section('title', 'Score Sheet - ' . $class->name)
 
 @section('sidebar')
-    @include('admin.partials.sidebar')
+    @include('teacher.partials.sidebar')
 @endsection
 
 @section('page-title', 'Score Sheet: ' . $class->name)
@@ -181,7 +180,7 @@
 <!-- ============ ACTION BAR ============ -->
 <div class="d-flex justify-content-between align-items-center mb-3 no-print">
     <div>
-        <a href="{{ route('admin.score-sheet.index') }}" class="btn btn-secondary">
+        <a href="{{ route('teacher.score-sheet.index') }}" class="btn btn-secondary">
             <i class="bi bi-arrow-left"></i> Back
         </a>
         <button onclick="window.print()" class="btn btn-primary">
@@ -229,10 +228,12 @@
                             @if($isAllTerms)
                                 <th colspan="3">{{ \Illuminate\Support\Str::limit($subject->name, 12) }}</th>
                             @else
-                                <th colspan="2">{{ \Illuminate\Support\Str::limit($subject->name, 12) }}</th>
+                                <th colspan="3">{{ \Illuminate\Support\Str::limit($subject->name, 12) }}</th>
                             @endif
                         @endif
                     @endforeach
+                    <th>Total<br>CA</th>
+                    <th>Total<br>Exam</th>
                     <th>Total<br>Score</th>
                     <th>Avg<br>(%)</th>
                    <!-- <th>Pos</th> -->
@@ -249,9 +250,10 @@
                             @else
                                 <th>CA</th>
                                 <th>EXAM</th>
+                                <th>TOTAL</th>
                             @endif
                         @endforeach
-                        <th colspan="4"></th>
+                        <th colspan="5"></th>
                     </tr>
                 @endif
             </thead>
@@ -260,57 +262,64 @@
                     @php $rc = $row['rc']; @endphp
                     <tr>
                         <td class="td-sn">{{ $index + 1 }}</td>
-                        <td class="td-name">{{ $row['student']->user->name }}</td>
+                        <td class="td-name">
+                            <a href="{{ route('teacher.score-sheet.student', [
+                                'studentId' => $row['student']->id,
+                                'term' => $term,
+                                'academic_year' => $year,
+                            ]) }}" class="text-primary text-decoration-none fw-bold">
+                                {{ $row['student']->user->name }}
+                            </a>
+                        </td>
 
-                        @foreach($subjects as $subject)
-                            @php $sc = $row['scores'][$subject->id] ?? null; @endphp
+                          @foreach($subjects as $subject)
+                                @php $sc = $row['scores'][$subject->id] ?? null; @endphp
 
-                            @if($displayMode === 'compact')
-                                @php
-                                    $val = $sc['session_avg'] ?? ($sc['percentage'] ?? null);
-                                    $grade = $sc['grade'] ?? '—';
-                                @endphp
-                                <td>
-                                    @if($val !== null)
-                                        <strong>{{ number_format($val, 0) }}</strong>
-                                        <br>
-                                        <span class="grade-badge grade-{{ $grade }}">{{ $grade }}</span>
-                                    @else
-                                        <span class="text-muted">—</span>
-                                    @endif
-                                </td>
-                            @else
-                                @php
-                                    $attempted = $sc['attempted'] ?? false;
-                                    $ts = $sc['term_scores'] ?? [];
-                                @endphp
-                                @if($isAllTerms)
-                                    @php
-                                        $t1 = $ts['first']['total'] ?? null;
-                                        $t2 = $ts['second']['total'] ?? null;
-                                        $t3 = $ts['third']['total'] ?? null;
-                                    @endphp
-                                    <td>{{ $t1 !== null ? number_format($t1, 0) : '—' }}</td>
-                                    <td>{{ $t2 !== null ? number_format($t2, 0) : '—' }}</td>
-                                    <td><strong>{{ $t3 !== null ? number_format($t3, 0) : '—' }}</strong></td>
+                                @if($displayMode === 'compact')
+                                    {{-- existing compact column --}}
                                 @else
-                                    <td>
-                                        @if($attempted)
-                                            <span class="ca">{{ number_format($sc['test_score'] ?? 0, 0) }}</span>
-                                        @else
-                                            <span class="text-muted">—</span>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        @if($attempted)
-                                            <span class="exam">{{ number_format($sc['exam_score'] ?? 0, 0) }}</span>
-                                        @else
-                                            <span class="text-muted">—</span>
-                                        @endif
-                                    </td>
+                                    @php
+                                        $attempted = $sc['attempted'] ?? false;
+                                        $ts = $sc['term_scores'] ?? [];
+                                    @endphp
+                                    @if($isAllTerms)
+                                        @php
+                                            $t1 = $ts['first']['total'] ?? null;
+                                            $t2 = $ts['second']['total'] ?? null;
+                                            $t3 = $ts['third']['total'] ?? null;
+                                        @endphp
+                                        <td>{{ $t1 !== null ? number_format($t1, 0) : '—' }}</td>
+                                        <td>{{ $t2 !== null ? number_format($t2, 0) : '—' }}</td>
+                                        <td><strong>{{ $t3 !== null ? number_format($t3, 0) : '—' }}</strong></td>
+                                    @else
+                                        <td>
+                                            @if($attempted)
+                                                <span class="ca">{{ number_format($sc['test_score'] ?? 0, 0) }}</span>
+                                            @else
+                                                <span class="text-muted">—</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if($attempted)
+                                                <span class="exam">{{ number_format($sc['exam_score'] ?? 0, 0) }}</span>
+                                            @else
+                                                <span class="text-muted">—</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if($attempted && isset($sc['total']))
+                                                <strong>{{ number_format($sc['total'], 0) }}</strong>
+                                            @else
+                                                <span class="text-muted">—</span>
+                                            @endif
+                                        </td>
+                                    @endif
                                 @endif
-                            @endif
-                        @endforeach
+                            @endforeach
+
+                        <!-- In the tbody -->
+                        <td class="summary-cell">{{ number_format($rc->total_test_score ?? 0, 0) }}</td>
+                        <td class="summary-cell">{{ number_format($rc->total_exam_score ?? 0, 0) }}</td>
 
                         <!-- Session Total -->
                         <td class="summary-cell total">
@@ -359,13 +368,13 @@
                                 {{ $subjectAverages[$subject->id] !== null ? number_format($subjectAverages[$subject->id], 1) . '%' : '—' }}
                             </td>
                         @else
-                            <td colspan="2">
+                            <td colspan="3">
                                 {{ $subjectAverages[$subject->id] !== null ? number_format($subjectAverages[$subject->id], 1) . '%' : '—' }}
                             </td>
                         @endif
                     @endif
                 @endforeach
-                <td colspan="4"></td>
+                <td colspan="5"></td>
             </tr>
         </tfoot>
         </table>

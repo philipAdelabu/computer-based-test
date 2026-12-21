@@ -30,6 +30,12 @@
             <i class="bi bi-file-earmark-text-fill"></i> Report Cards
         </a>
     </li>
+     <li class="nav-item">
+        <a class="nav-link {{ request()->routeIs('teacher.score-sheet*') ? 'active' : '' }}" 
+        href="{{ route('teacher.score-sheet.index') }}">
+            <i class="bi bi-table"></i> Score Sheet
+        </a>
+    </li>
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('teacher.scores*') ? 'active' : '' }}" 
         href="{{ route('teacher.scores') }}">

@@ -69,7 +69,8 @@ class ExamController extends Controller
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'assessment_type' => 'required|in:test,exam',
-            'max_marks' => 'required|integer|min:1|max:200',
+            'max_marks' => 'required|integer|min:1|max:100',
+            'slot_number' => 'required|integer|min:1',
             'benchmark' => 'required|integer|min:0|max:100',
             'term' => 'required|string|max:50',
             'academic_year' => 'required|integer|min:2020|max:2100',
@@ -89,15 +90,69 @@ class ExamController extends Controller
             'show_answers_after_completion' => 'boolean',
         ]);
 
-         $examExits = \App\Models\Exam::where('subject_id', $validated['subject_id'])
+
+        // Fetch the admin-configured max slots
+        $maxTestSlots = (int) \App\Models\Setting::get('max_test_slots', 3);
+        $maxExamSlots = (int) \App\Models\Setting::get('max_exam_slots', 2);
+        $caWeight = (int) \App\Models\Setting::get('ca_weight', 40);
+        $examWeight = (int) \App\Models\Setting::get('exam_weight', 60);
+
+       
+
+        // Enforce max slot count
+        if ($validated['assessment_type'] === 'test' && $validated['slot_number'] > $maxTestSlots) {
+            return back()->withErrors(['slot_number' => "Only {$maxTestSlots} tests allowed per subject per term."]);
+        }
+        if ($validated['assessment_type'] === 'exam' && $validated['slot_number'] > $maxExamSlots) {
+            return back()->withErrors(['slot_number' => "Only {$maxExamSlots} exams allowed per subject per term."]);
+        }
+
+        // Prevent duplicate slot
+        $exists = Exam::where('subject_id', $validated['subject_id'])
             ->where('term', $validated['term'])
             ->where('academic_year', $validated['academic_year'])
             ->where('assessment_type', $validated['assessment_type'])
-            ->first();
-        if($examExits){
-              return back()->with('error', 'This assessment type already exists.')
-                        ->withInput();
+            ->where('slot_number', $validated['slot_number'])
+            ->exists();
+
+        if ($exists) {
+            return back()->withErrors(['slot_number' => "This slot is already taken."]);
         }
+
+
+        // Sum the scores of the selected questions
+        $questionSum = \App\Models\Question::whereIn('id', $validated['question_ids'])
+            ->sum('score');
+
+        if ($questionSum > $validated['max_marks']) {
+            return back()->withErrors([
+                'question_ids' => "The selected questions total {$questionSum} marks, which exceeds the assessment max of {$validated['max_marks']}. Please deselect some questions or increase the max marks."
+            ])->withInput();
+        }
+
+        // Optional: warn (not block) if significantly less
+        if ($questionSum < $validated['max_marks']) {
+            // Just a warning — the teacher may be adding questions later
+            session()->flash('warning', "The selected questions total {$questionSum} marks, but the assessment max is {$validated['max_marks']}. The remaining {$validated['max_marks']} - {$questionSum} marks will not be scored.");
+        }
+
+
+
+        // Ensure total max marks per type doesn't exceed weight
+        $currentMaxSum = Exam::where('subject_id', $validated['subject_id'])
+            ->where('term', $validated['term'])
+            ->where('academic_year', $validated['academic_year'])
+            ->where('assessment_type', $validated['assessment_type'])
+            ->sum('max_marks');
+
+        //return $currentMaxSum;
+
+        $limit = $validated['assessment_type'] === 'test' ? $caWeight : $examWeight;
+
+        if ($currentMaxSum + $validated['max_marks'] > $limit) {
+            return back()->withErrors(['max_marks' => "Total max marks for {$validated['assessment_type']} cannot exceed {$limit}."]);
+        }
+
 
         // Verify questions belong to subject and deduplicate
         $questionIds = array_unique($validated['question_ids']);
@@ -116,6 +171,7 @@ class ExamController extends Controller
         $examData = [
             'title' => $validated['title'],
             'assessment_type' => $validated['assessment_type'],
+            'slot_number' => $validated['slot_number'],
             'max_marks' => $validated['max_marks'],
             'benchmark' => $validated['benchmark'],
             'term' => $validated['term'],
@@ -134,6 +190,7 @@ class ExamController extends Controller
             'max_attempts' => $validated['max_attempts'] ?? 1,
             'passing_score' => $validated['benchmark'],
             'show_answers_after_completion' => $validated['show_answers_after_completion'] ?? false,
+            'allow_mixed_questions' => $request->boolean('allow_mixed_questions'),
         ];
 
         // Set dates based on schedule type
@@ -169,11 +226,24 @@ class ExamController extends Controller
     {
         $exam = Exam::with(['subject', 'questions', 'creator'])->findOrFail($id);
         
-        $attempts = ExamAttempt::where('exam_id', $id)
-                              ->with('student.user')
-                              ->paginate(20);
+        // Get the latest submitted attempt per student
+       $attempts = ExamAttempt::where('exam_id', $id)
+            ->where('status', 'submitted')
+            ->whereIn('id', function ($query) use ($id) {
+                $query->selectRaw('MAX(id)')
+                    ->from('exam_attempts')
+                    ->where('exam_id', $id)
+                    ->where('status', 'submitted')
+                    ->groupBy('student_id');
+            })
+            ->with('student.user')
+            ->orderBy('score', 'desc')
+            ->paginate(20);
+
         
-        return view('admin.exams.show', compact('exam', 'attempts'));
+    return view('admin.exams.show', compact('exam', 'attempts'));
+
+     
     }
 
     public function edit($id)
@@ -184,6 +254,13 @@ class ExamController extends Controller
             return redirect()->route('admin.exams')
                 ->with('error', 'Cannot edit an assessment that is active or completed.');
         }
+
+          $attempts = ExamAttempt::where('exam_id', $id)->first();
+         if($atttemps){
+             return redirect()->route('admin.exams')
+                ->with('error', 'Cannot edit an assessment that is active or completed.');
+          }
+
         
         $subjects = Subject::with(['class', 'teacher'])->orderBy('name')->get();
         
@@ -197,6 +274,13 @@ class ExamController extends Controller
         if ($exam->status === 'completed' || $exam->status === 'active') {
             return back()->with('error', 'Cannot update an assessment that is active or completed.');
         }
+
+         $attempts = ExamAttempt::where('exam_id', $id)->first();
+         if($atttemps){
+             return back()->with('error', 'Cannot update an exam that is active, attempted or completed.');
+          }
+
+
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -288,6 +372,12 @@ class ExamController extends Controller
         if ($exam->status === 'active' || $exam->status === 'completed') {
             return back()->with('error', 'Cannot delete an assessment that is active or completed.');
         }
+
+         $attempts = ExamAttempt::where('exam_id', $id)->first();
+         if($atttemps){
+             return back()->with('error', 'Cannot update an exam that is active, attempted or completed.');
+          }
+
         
         $exam->questions()->detach();
         $exam->delete();

@@ -45,6 +45,10 @@ class Exam extends Model
         'show_answers_after_completion',
         'exam_mode',
         'shuffle_questions',
+         'assessment_slot',
+        'slot_number',
+        'allow_mixed_questions',
+        'default_marks',
     ];
 
     protected $casts = [
@@ -60,6 +64,9 @@ class Exam extends Model
         'benchmark' => 'integer',
         'academic_year' => 'integer',
         'shuffle_questions' => 'boolean',
+        'slot_number' => 'integer',
+        'allow_mixed_questions' => 'boolean',
+        'default_marks' => 'integer',
     ];
 
     // ============ NEW HELPER METHODS ============
@@ -631,6 +638,28 @@ public function getShortDisplayDateAttribute()
         default:
             return 'Not set';
     }
+}
+
+   /**
+ * Scope: Tests only
+ */
+public function scopeTests($query)
+{
+    return $query->where('assessment_type', 'test');
+}
+
+public function scopeExams($query)
+{
+    return $query->where('assessment_type', 'exam');
+}
+
+/**
+ * Label for display
+ */
+public function getSlotLabelAttribute()
+{
+    $type = ucfirst($this->assessment_type);
+    return "{$type} {$this->slot_number}";
 }
 
 

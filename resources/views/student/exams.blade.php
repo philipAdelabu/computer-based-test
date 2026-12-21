@@ -219,7 +219,7 @@
                                             <button type="button" class="btn btn-outline-info w-100 mt-3 start-exam-btn" 
                                                     data-exam-id="{{ $test->id }}"
                                                     data-exam-title="{{ $test->title }}"
-                                                    data-instruction="{{ $test->instructions }}"
+                                                    data-instruction="{!! \Purifier::clean($test->instructions)  !!}"
                                                     data-exam-type="test"
                                                     data-student-num="{{ Auth::user()->student->admission_number }}">
                                                 <i class="bi bi-play-circle"></i> Retake Test
@@ -230,7 +230,7 @@
                                   <button type="button" class="btn btn-info w-100 mt-3 start-exam-btn" 
                                         data-exam-id="{{ $test->id }}"
                                         data-exam-title="{{ $test->title }}"
-                                        data-instruction="{{ $test->instructions }}"
+                                        data-instruction="{!! \Purifier::clean($test->instructions) !!}"
                                         data-exam-type="test"
                                         data-student-num="{{ Auth::user()->student->admission_number }}">
                                     <i class="bi bi-play-circle"></i> Start Test
@@ -649,7 +649,7 @@
  <!-- ============================================ -->
 <!-- PRE-EXAM VERIFICATION MODAL                  -->
 <!-- ============================================ -->
-<div class="modal modal-lg fade" id="verifyExamModal" tabindex="-1" data-bs-backdrop="static" aria-hidden="true">
+<div class="modal modal-md fade" id="verifyExamModal" tabindex="-1" data-bs-backdrop="static" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
@@ -660,10 +660,10 @@
                 <h4 class="mb-2" id="modalExamTitle">Exam Title</h4>
                 <p class="text-muted mb-4" id="modalExamType">Test</p>
                 
-                <h6 class="mb-3 text-start text-danger">Instructions</h6>
-                  <i class="small text-start">Read carefully before proceeding!!</i>
+                <h6 class="text-start text-danger">Instructions</h6>
+                  <span class="small text-start"><i>Read carefully before proceeding!!</i></span>
                  <div class="alert alert-info">
-                    <p id="instruction" class="text-start"></p>
+                    <div id="instruction" class="text-start"></div>
                 </div>
                 <hr> 
                 <div class="alert alert-danger small">
@@ -743,7 +743,7 @@ $(document).ready(function() {
 
         // Populate modal
         $('#modalExamTitle').text(examTitle);
-         $('#instruction').text(instruction);
+        $('#instruction').html(instruction);
         $('#modalExamType').text(examType.toUpperCase());
         $('#admissionInput').val(''); // Clear previous input
         $('#admissionError').hide();

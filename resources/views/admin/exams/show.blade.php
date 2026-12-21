@@ -161,7 +161,7 @@
                             @if($exam->instructions)
                                 <tr>
                                     <td><strong>Instructions:</strong></td>
-                                    <td>{{ $exam->instructions }}</td>
+                                    <td>{!! \Purifier::clean($exam->instructions)  !!}</td> 
                                 </tr>
                             @endif
                         </table>
@@ -194,8 +194,11 @@
                                         <td>
                                            {!! \Purifier::clean($question->question_text) !!}
                                                 @if($question->has_image)
-                                                    <a href="{{ $question->image_url }}" target="_blank">
-                                                        <i class="bi bi-image text-primary" title="Has image"></i>
+                                                    <a href="{{ url($question->image_url) }}" target="_blank">
+                                                        <img src="{{ $question->image_url }}" 
+                                             class="img-fluid rounded" 
+                                             style="max-height: 50px;">
+                                                        <!-- <i class="bi bi-image text-primary" title="Has image"></i> -->
                                                     </a>
                                                 @endif
                                         </td>
@@ -276,6 +279,18 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        <div class="card mt-3">
+               @if($exam->questions->where('question_type', 'theory')->count() > 0)
+                <a href="{{ route('admin.theory-grading.index', $exam->id) }}"
+                class="btn btn-warning btn-sm">
+                    <i class="bi bi-pencil-square"></i> Grade Theory
+                    <span class="badge bg-dark ms-1">
+                        {{ $attempts->total() }}
+                    </span>
+                </a>
+            @endif
         </div>
 
         <div class="card mt-3">

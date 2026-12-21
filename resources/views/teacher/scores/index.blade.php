@@ -203,10 +203,19 @@
                             <td>
                                 @if($result->score == 0)
                                     <div class="btn-group">
-                                        <a href="{{ route('teacher.scores.edit', $result->id) }}" 
-                                           class="btn btn-sm btn-outline-primary">
-                                            <i class="bi bi-pencil"></i>
-                                        </a>
+
+                                         @if($result->remarks === 'Pending Theory Grading' || $result->grade === null)
+                                                <a href="{{ route('teacher.theory-grading.index', $result->exam->id) }}" 
+                                                class="btn btn-sm btn-outline-primary">
+                                                    <i class="bi bi-pencil"></i>
+                                                </a>
+                                          @else
+                                            <a href="{{ route('teacher.scores.edit', $result->id) }}" 
+                                            class="btn btn-sm btn-outline-primary">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                        @endif
+                                       
                                         <button type="button" 
                                                 class="btn btn-sm btn-outline-danger" 
                                                 data-bs-toggle="modal" 

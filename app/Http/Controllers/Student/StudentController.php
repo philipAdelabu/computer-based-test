@@ -419,6 +419,8 @@ public function exams(Request $request)
     {
         $attempt = ExamAttempt::with(['exam'])->findOrFail($attemptId);
         $student = Auth::user()->student;
+
+        
         
         if ($attempt->student_id !== $student->id) {
             abort(403);
@@ -436,7 +438,8 @@ public function exams(Request $request)
                 $questionsQuery->orderBy('exam_questions.question_order');
             }
 
-            $questions = $questionsQuery->get();
+
+            $questions = $questionsQuery->where('question_type', 'objective')->get();
         
         // Fallback: if somehow no questions, return with error
         if ($questions->isEmpty()) {
@@ -472,18 +475,32 @@ public function exams(Request $request)
         
         $totalQuestions = $questions->count();
         $answeredCount = count($answers);
-       
+        
+         $Qst = ExamAttempt::with(['exam.questions', 'exam.subject'])->findOrFail($attemptId);
+         $qTheory = [];
+         $count = 0;
+         $Q = $Qst->exam->questions;
+         foreach($Q as $theory){
+            if($theory->question_type != 'theory') continue;
+           $qTheory[] = [ 
+            'question' => $theory, 
+            'count' => ++$count,
+             ];
+         }
         
         return view('student.take-exam', compact(
             'attempt', 'questions', 'answers', 
             'currentQuestion', 'timeRemaining', 
-            'totalQuestions', 'answeredCount'
+            'totalQuestions', 'answeredCount', 'qTheory'
         ));
+
     }
+
 
     /**
      * SAVE ANSWER - Save answer via AJAX
      */
+
     public function saveAnswer(Request $request, $attemptId)
     {
         $attempt = ExamAttempt::findOrFail($attemptId);

@@ -10,12 +10,16 @@ use App\Http\Controllers\Admin\ExamController as AdminExamController;
 use App\Http\Controllers\Admin\ReportCardController as AdminReportCardController;
 use App\Http\Controllers\Admin\StudentAccessController;
 use App\Http\Controllers\Admin\GradingScaleController;
+use App\Http\Controllers\Admin\TheoryGradingController as AdminTheoryGradingController;
+
 use App\Http\Controllers\Teacher\QuestionController as TeacherQuestionController;
 use App\Http\Controllers\Teacher\TeacherController;
 use App\Http\Controllers\Teacher\ExamController;
 use App\Http\Controllers\Teacher\ScoreController;
 use App\Http\Controllers\Teacher\ReportCardController;
 use App\Http\Controllers\Teacher\StudentAccessController as TeacherStudentAccessController;
+use App\Http\Controllers\Teacher\TheoryGradingController;
+
 use App\Http\Controllers\Student\StudentController;
 use App\Http\Middleware\CheckRole;
 use App\Http\Controllers\RichEditorController;
@@ -187,7 +191,26 @@ Route::get('/students/by-class/{classId}', [AdminController::class, 'getStudents
    // Score Sheet
    Route::get('/score-sheet', [AdminReportCardController::class, 'scoreSheetForm'])->name('score-sheet.index');
    Route::post('/score-sheet/generate', [AdminReportCardController::class, 'generateScoreSheet'])->name('score-sheet.generate');
-  
+    Route::get('/score-sheet/student/{studentId}', [AdminReportCardController::class, 'scoreSheetStudentDetail'])->name('score-sheet.student');
+    Route::get('/score-sheet/student/{studentId}/matrix', [AdminReportCardController::class,'scoreSheetStudentMatrix'
+    ])->name('score-sheet.student.matrix');
+    
+      Route::get('/api/slots-taken', function(Request $request) {
+    return \App\Models\Exam::where('subject_id', $request->subject_id)
+        ->where('term', $request->term)
+        ->where('academic_year', $request->academic_year)
+        ->where('assessment_type', $request->assessment_type)
+        ->whereNotNull('slot_number')
+        ->pluck('slot_number');
+       });
+
+        Route::get('/exams/{examId}/theory', [\App\Http\Controllers\Admin\TheoryGradingController::class, 'index'])
+        ->name('theory-grading.index');
+    Route::get('/theory/{attemptId}/grade', [\App\Http\Controllers\Admin\TheoryGradingController::class, 'show'])
+        ->name('theory-grading.show');
+    Route::post('/theory/{attemptId}/grade', [\App\Http\Controllers\Admin\TheoryGradingController::class, 'store'])
+        ->name('theory-grading.store');
+
   });
 
 // Teacher Routes
@@ -273,7 +296,31 @@ Route::middleware(['auth', CheckRole::class . ':teacher'])->prefix('teacher')->n
     Route::get('/report-cards/{id}/remark', [ReportCardController::class, 'editClassTeacherRemark'])->name('report-cards.remark.edit');
     Route::put('/report-cards/{id}/remark', [ReportCardController::class, 'updateClassTeacherRemark'])->name('report-cards.remark.update');
      Route::get('/report-cards/{id}', [ReportCardController::class, 'show'])->name('report-cards.show');
+  
+      // Score Sheet
+   Route::get('/score-sheet', [ReportCardController::class, 'scoreSheetForm'])->name('score-sheet.index');
+   Route::post('/score-sheet/generate', [ReportCardController::class, 'generateScoreSheet'])->name('score-sheet.generate');
+   Route::get('/score-sheet/student/{studentId}', [ReportCardController::class, 'scoreSheetStudentDetail'])->name('score-sheet.student');
+    Route::get('/score-sheet/student/{studentId}/matrix', [ReportCardController::class, 'scoreSheetStudentMatrix'
+    ])->name('score-sheet.student.matrix');
 
+      Route::get('/api/slots-taken', function(Request $request) {
+    return \App\Models\Exam::where('subject_id', $request->subject_id)
+        ->where('term', $request->term)
+        ->where('academic_year', $request->academic_year)
+        ->where('assessment_type', $request->assessment_type)
+        ->whereNotNull('slot_number')
+        ->pluck('slot_number');
+     });
+
+
+     // Theory Grading
+    Route::get('/exams/{examId}/theory', [TheoryGradingController::class, 'index'])
+        ->name('theory-grading.index');
+    Route::get('/theory/{attemptId}/grade', [TheoryGradingController::class, 'show'])
+        ->name('theory-grading.show');
+    Route::post('/theory/{attemptId}/grade', [TheoryGradingController::class, 'store'])
+        ->name('theory-grading.store');
     
 });
 

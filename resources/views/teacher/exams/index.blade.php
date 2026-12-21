@@ -1,21 +1,77 @@
-<!-- resources/views/teacher/exams/index.blade.php -->
 @extends('layouts.app')
 
-@section('title', 'My Tests/Exams')
+@section('title', 'Manage Tests & Exams')
 
 @section('sidebar')
     @include('teacher.partials.sidebar')
 @endsection
 
-@section('page-title', 'My Tests/Exams')
+@section('page-title', 'Tests & Exams')
 
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <a href="{{ route('teacher.exams.create') }}" class="btn btn-primary">
-        <i class="bi bi-plus-circle"></i> Create Test/Exam
-    </a>
     <div>
-        <span class="text-muted">Total Exams: {{ $exams->total() }}</span>
+        <a href="{{ route('teacher.exams.create', ['type' => 'test']) }}" class="btn btn-info">
+            <i class="bi bi-plus-circle"></i> Create Test
+        </a>
+        <a href="{{ route('teacher.exams.create', ['type' => 'exam']) }}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Create Exam
+        </a>
+    </div>
+    <div>
+        <span class="text-muted">Total: {{ $exams->total() }}</span>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label small">Assessment Type</label>
+                <select name="type" class="form-select">
+                    <option value="">All Types</option>
+                    <option value="test" {{ request('type') == 'test' ? 'selected' : '' }}>Tests Only</option>
+                    <option value="exam" {{ request('type') == 'exam' ? 'selected' : '' }}>Exams Only</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Class</label>
+                <select name="class_id" class="form-select">
+                    <option value="">All Classes</option>
+                    @foreach($classes as $class)
+                        <option value="{{ $class->id }}" {{ request('class_id') == $class->id ? 'selected' : '' }}>
+                            {{ $class->name }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Subject</label>
+                <select name="subject_id" class="form-select">
+                    <option value="">All Subjects</option>
+                    @foreach($subjects as $subject)
+                       @php if(!$subject->class) continue; @endphp
+                        <option value="{{ $subject->id }}" {{ request('subject_id') == $subject->id ? 'selected' : '' }}>
+                            {{ $subject->name }} ({{ $subject->class->name }})
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Status</label>
+                <div class="d-flex">
+                    <select name="status" class="form-select me-2">
+                        <option value="">All</option>
+                        <option value="published" {{ request('status') == 'published' ? 'selected' : '' }}>Published</option>
+                        <option value="draft" {{ request('status') == 'draft' ? 'selected' : '' }}>Draft</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -27,14 +83,14 @@
                     <tr>
                         <th>#</th>
                         <th>Title</th>
-                        <th>Test/Exam</th>
+                        <th>Type</th>
                         <th>Subject</th>
+                        <th>Max Marks</th>
                         <th>Questions</th>
                         <th>Duration</th>
-                        <th>Schedule Type</th>
-                        <th>Date/Time</th>
+                        <th>Schedule</th>
                         <th>Status</th>
-                        <th>Published</th>
+                        <th>Created By</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -44,54 +100,30 @@
                             <td>{{ $loop->iteration + ($exams->currentPage() - 1) * $exams->perPage() }}</td>
                             <td>
                                 <strong>{{ $exam->title }}</strong>
-                                @if($exam->description)
+                                @if($exam->term)
                                     <br>
-                                    <small class="text-muted">{{ Str::limit($exam->description, 50) }}</small>
+                                    <small class="text-muted">{{ $exam->term }} | {{ $exam->academic_year }}</small>
                                 @endif
-                                <br> {{ $exam->subject->class->name }}
                             </td>
-                            <td>{{ strtoupper($exam->assessment_type) }}</td>
-                            <td>{{ $exam->subject->name }}</td>
+                            <td>
+                                @if($exam->assessment_type == 'test')
+                                    <span class="badge bg-info">Test</span>
+                                @else
+                                    <span class="badge bg-primary">Exam</span>
+                                @endif
+                            </td>
+                            <td>{{ $exam->subject->name ?? 'N/A' }}</td>
+                            <td>{{ $exam->max_marks }}</td>
                             <td>{{ $exam->total_questions }}</td>
                             <td>{{ $exam->duration_minutes }} min</td>
                             <td>
                                 @if($exam->schedule_type == 'no_date')
-                                    <span class="badge bg-info">Always Available</span>
-                                @elseif($exam->schedule_type == 'single_date')
-                                    <span class="badge bg-primary">Single Date</span>
-                                @else
-                                    <span class="badge bg-warning">Date Range</span>
+                                    <span class="badge bg-secondary">Always</span>
+                                @elseif($exam->schedule_type == 'single_date' && $exam->start_date)
+                                    {{ $exam->start_date->timezone(config('app.timezone'))->format('M d, h:i A') }}
+                                @elseif($exam->schedule_type == 'date_range' && $exam->available_from)
+                                    {{ $exam->available_from->timezone(config('app.timezone'))->format('M d, h:i A') }}
                                 @endif
-                            </td>
-                            <td>
-                                @if($exam->schedule_type == 'no_date')
-                                    <span class="text-success">Always Available</span>
-                                @elseif($exam->schedule_type == 'single_date')
-                                    <div>
-                                        <small class="text-muted">Start:</small><br>
-                                        <strong>{{ $exam->formatted_start_date }}</strong>
-                                    </div>
-                                    @if($exam->end_date)
-                                        <div>
-                                            <small class="text-muted">End:</small><br>
-                                            <strong>{{ $exam->formatted_end_date }}</strong>
-                                        </div>
-                                    @endif
-                                @elseif($exam->schedule_type == 'date_range')
-                                    <div>
-                                        <small class="text-muted">From:</small><br>
-                                        <strong>{{ $exam->available_from ? $exam->available_from->timezone(config('app.timezone'))->format('M d, Y h:i A') : 'N/A' }}</strong>
-                                    </div>
-                                    <div>
-                                        <small class="text-muted">To:</small><br>
-                                        <strong>{{ $exam->available_to ? $exam->available_to->timezone(config('app.timezone'))->format('M d, Y h:i A') : 'N/A' }}</strong>
-                                    </div>
-                                @endif
-                            </td>
-                            <td>
-                                <span class="{!! $exam->status_badge !!}">
-                                    {{ $exam->status_text }}
-                                </span>
                             </td>
                             <td>
                                 @if($exam->is_published)
@@ -101,20 +133,40 @@
                                 @endif
                             </td>
                             <td>
+                                <small>
+                                    {{ $exam->creator->name ?? 'N/A' }}
+                                    <br>
+                                    <span class="badge bg-light text-dark">{{ ucfirst($exam->created_by_role) }}</span>
+                                </small>
+                            </td>
+                            <td>
                                 <div class="btn-group" role="group">
                                     <a href="{{ route('teacher.exams.show', $exam->id) }}" 
-                                       class="btn btn-sm btn-outline-primary">
+                                       class="btn btn-sm btn-outline-primary" title="View">
                                         <i class="bi bi-eye"></i>
                                     </a>
+
+                                    {{-- NEW: Show Grade Theory button for mixed/theory exams --}}
+                                    @if($exam->questions->where('question_type', 'theory')->count() > 0 
+                                        && $exam->attempts->where('status', 'submitted')->count() > 0)
+                                        <a href="{{ route('teacher.theory-grading.index', $exam->id) }}" 
+                                        class="btn btn-sm btn-warning" 
+                                        title="Grade Theory Submissions">
+                                            <i class="bi bi-pencil-square"></i>
+                                           
+                                        </a>
+                                    @endif
+
                                     @if($exam->status !== 'completed' && $exam->status !== 'active')
                                         <a href="{{ route('teacher.exams.edit', $exam->id) }}" 
-                                           class="btn btn-sm btn-outline-warning">
+                                           class="btn btn-sm btn-outline-warning" title="Edit">
                                             <i class="bi bi-pencil"></i>
                                         </a>
                                         <button type="button" 
                                                 class="btn btn-sm btn-outline-danger" 
                                                 data-bs-toggle="modal" 
-                                                data-bs-target="#deleteModal{{ $exam->id }}">
+                                                data-bs-target="#deleteModal{{ $exam->id }}"
+                                                title="Delete">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     @endif
@@ -122,7 +174,7 @@
                                         <form action="{{ route('teacher.exams.publish', $exam->id) }}" 
                                               method="POST" class="d-inline">
                                             @csrf
-                                            <button type="submit" class="btn btn-sm btn-outline-success">
+                                            <button type="submit" class="btn btn-sm btn-outline-success" title="Publish">
                                                 <i class="bi bi-check-circle"></i>
                                             </button>
                                         </form>
@@ -131,7 +183,7 @@
                                         <form action="{{ route('teacher.exams.unpublish', $exam->id) }}" 
                                               method="POST" class="d-inline">
                                             @csrf
-                                            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Unpublish">
                                                 <i class="bi bi-x-circle"></i>
                                             </button>
                                         </form>
@@ -143,12 +195,15 @@
                                     <div class="modal-dialog">
                                         <div class="modal-content">
                                             <div class="modal-header">
-                                                <h5 class="modal-title">Delete Exam</h5>
+                                                <h5 class="modal-title">Delete Assessment</h5>
                                                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                             </div>
                                             <div class="modal-body">
                                                 <p>Are you sure you want to delete <strong>{{ $exam->title }}</strong>?</p>
-                                                <p class="text-danger"><i class="bi bi-exclamation-triangle"></i> This action cannot be undone.</p>
+                                                <p class="text-danger">
+                                                    <i class="bi bi-exclamation-triangle"></i> 
+                                                    This action cannot be undone.
+                                                </p>
                                             </div>
                                             <div class="modal-footer">
                                                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -165,11 +220,11 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="text-center py-4">
+                            <td colspan="11" class="text-center py-4">
                                 <i class="bi bi-file-text fs-1 d-block text-muted"></i>
-                                <p class="text-muted mt-2">No exams created yet.</p>
+                                <p class="text-muted mt-2">No assessments found.</p>
                                 <a href="{{ route('teacher.exams.create') }}" class="btn btn-primary btn-sm">
-                                    <i class="bi bi-plus-circle"></i> Create Your First Exam
+                                    <i class="bi bi-plus-circle"></i> Create Your First Assessment
                                 </a>
                             </td>
                         </tr>

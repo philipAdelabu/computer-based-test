@@ -176,7 +176,7 @@ class ReportCardService
         foreach ($tests as $test) {
             // Get the best manual result, or best CBT attempt
             $manualResult = Result::where('exam_id', $test->id)->where('student_id', $student->id)->first();
-            
+        
             $rawTestMax += $test->max_marks; 
 
             if ($manualResult) {
@@ -192,13 +192,28 @@ class ReportCardService
                     $scaled = $test->convertScoreToMaxMarks($bestAttempt->score); 
                     $rawTestScore += $scaled;
                     $testAttempted = true;
-                    $testAttempts[] = ['id' => $test->id, 'title' => $test->title, 'attempted' => true, 'raw_score' => $bestAttempt->score, 'raw_total' => $test->total_score, 'scaled_score' => round($scaled, 2)];
+                    $testAttempts[] = [
+                        'id' => $test->id, 
+                        'title' => $test->title, 
+                        'attempted' => true, 
+                        'raw_score' => $bestAttempt->score, 
+                        'raw_total' => $test->max_marks ?? $test->total_score, 
+                        'scaled_score' => round($scaled, 2)
+                        ];
                 } else {
-                    $testAttempts[] = ['id' => $test->id, 'title' => $test->title, 'attempted' => false, 'raw_score' => null, 'raw_total' => $test->total_score, 'scaled_score' => null];
+                    $testAttempts[] = [
+                        'id' => $test->id, 
+                        'title' => $test->title, 
+                        'attempted' => false, 
+                        'raw_score' => null,  
+                        'raw_total' => $test->max_marks ?? $test->total_score, 
+                        'scaled_score' => null
+                        ];
                 }
             }
         }
-
+       
+       
         // ============ CALCULATE RAW EXAM SCORE ============
         $rawExamScore = 0;
         $rawExamMax = 0;
@@ -221,20 +236,56 @@ class ReportCardService
                     $scaled = $exam->convertScoreToMaxMarks($bestAttempt->score);
                     $rawExamScore += $scaled;
                     $examAttempted = true;
-                    $examAttempts[] = ['id' => $exam->id, 'title' => $exam->title, 'attempted' => true, 'raw_score' => $bestAttempt->score, 'raw_total' => $exam->total_score, 'scaled_score' => round($scaled, 2)];
+                    $examAttempts[] = [
+                        'id' => $exam->id, 
+                        'title' => $exam->title, 
+                        'attempted' => true, 
+                        'raw_score' => $bestAttempt->score, 
+                        'raw_total' => $exam->max_marks ?? $exam->total_score, 
+                        'scaled_score' => round($scaled, 2)
+                        ];
                 } else {
-                    $examAttempts[] = ['id' => $exam->id, 'title' => $exam->title, 'attempted' => false, 'raw_score' => null, 'raw_total' => $exam->total_score, 'scaled_score' => null];
+                    $examAttempts[] = [
+                        'id' => $exam->id, 
+                        'title' => $exam->title, 
+                        'attempted' => false, 
+                        'raw_score' => null, 
+                        'raw_total' => $exam->max_marks ?? $exam->total_score, 
+                        'scaled_score' => null
+                        ];
                 }
             }
         }
+
+         /*
+         if ($rawTestScore > $caWeight) $rawTestScore = $caWeight;
+         if ($rawExamScore > $examWeight) $rawExamScore = $examWeight;
+
+        $weightedTestScore = $rawTestScore;
+        $weightedExamScore = $rawExamScore;  */
+
+        if ($rawTestScore > $caWeight) $rawTestScore = $caWeight;
+        if ($rawExamScore > $examWeight) $rawExamScore = $examWeight;
 
         // ============ APPLY WEIGHTS EXACTLY ONCE ============
         // We calculate the percentage first, then multiply by the weight.
         $testPercentage = $rawTestMax > 0 ? ($rawTestScore / $rawTestMax) * 100 : 0;
         $examPercentage = $rawExamMax > 0 ? ($rawExamScore / $rawExamMax) * 100 : 0;
 
-        $weightedTestScore = ($testPercentage / 100) * $caWeight; // e.g. 40% of 100 = 40
-        $weightedExamScore = ($examPercentage / 100) * $examWeight; // e.g. 60% of 100 = 60
+       // $weightedTestScore = ($testPercentage / 100) * $caWeight; // e.g. 40% of 100 = 40
+       // $weightedExamScore = ($examPercentage / 100) * $examWeight; // e.g. 60% of 100 = 60
+        
+        
+
+         $caRatio = $rawTestMax > 0 ? min(1, $rawTestScore / $rawTestMax) : 0;
+         $weightedTestScore = $caRatio * $caWeight; 
+
+         $examRatio = $rawExamMax > 0 ? min(1, $rawExamScore / $rawExamMax) : 0;
+         $weightedExamScore = $examRatio * $examWeight; 
+
+       // $weightedTestScore = $rawTestScore;
+       // $weightedExamScore = $rawExamScore; 
+
 
         $subjectTotal = round($weightedTestScore + $weightedExamScore, 1);
         

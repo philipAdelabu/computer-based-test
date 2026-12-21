@@ -139,10 +139,18 @@
                             <td>{{ $result->assessment_date->format('M d, Y') }}</td>
                             <td>
                                 <div class="btn-group">
+
+                                   @if($result->remarks === 'Pending Theory Grading' || $result->grade === null)
+                                        <a href="{{ route('admin.theory-grading.index', $result->exam->id) }}" 
+                                        class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                   @else
                                     <a href="{{ route('admin.scores.edit', $result->id) }}" 
                                        class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-pencil"></i>
                                     </a>
+                                    @endif
                                     <button type="button" 
                                             class="btn btn-sm btn-outline-danger" 
                                             data-bs-toggle="modal" 

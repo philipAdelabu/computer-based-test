@@ -79,4 +79,12 @@ public function getTimeRemainingAttribute()
         $end = $this->completed_at ?? Carbon::now(config('app.timezone'));
         return $this->started_at->timezone(config('app.timezone'))->diffInSeconds($end->timezone(config('app.timezone')));
     }
+
+    // app/Models/ExamAttempt.php
+    public function theoryGrades()
+    {
+        return $this->hasMany(TheoryGrade::class);
+    }
+
+
 }

@@ -16,7 +16,18 @@
 
 <form action="{{ route('admin.exams.store') }}" method="POST" id="examForm" novalidate>
             @csrf
-<div class="row mb-3">
+
+ <div class="row mb-3">
+
+       <!-- NEW: Exam Mode Selection -->
+    <div class="col-md-3">
+        <label class="form-label fw-semibold">Assessment Mode <span class="text-danger">*</span></label> 
+        <select name="exam_mode" class="form-select" required id="examMode" >
+            <option value="objective">Objective (CBT)</option>
+            <option value="theory">Theory (Manual Grading)</option>
+        </select>
+    </div> 
+
     <div class="col-md-3">
          
         <label class="form-label fw-semibold">Assessment Type <span class="text-danger">*</span></label>
@@ -33,36 +44,28 @@
         @enderror
     </div>
 
-       <!-- NEW: Exam Mode Selection -->
-    <div class="col-md-3">
-        <label class="form-label fw-semibold">Exam Mode <span class="text-danger">*</span></label> 
-        <select name="exam_mode" class="form-select" required id="examMode" >
-            <option value="objective">Objective (CBT)</option>
-            <option value="theory">Theory (Manual Grading)</option>
-        </select>
+     <div class="col-md-2">
+            <label class="form-label fw-semibold">Assessment Slot<span class="text-danger">*</span></label>
+            <select name="slot_number" id="slotNumber" class="form-select" required>
+                <option value="">-- Select Slot --</option>
+                <!-- Populated by JS based on assessment_type -->
+            </select>
     </div>
 
-    <div class="col-md-4">
-    <label class="form-label fw-semibold">Shuffle Questions?</label>
-    <div class="form-check form-switch mt-2">
-        <input class="form-check-input" type="checkbox" name="shuffle_questions" value="1" 
-               id="shuffleQuestions" {{ old('shuffle_questions') ? 'checked' : '' }}>
-        <label class="form-check-label" for="shuffleQuestions">
-            Randomize question order for each student
-        </label>
-    </div>
-</div>
+    
 
-    <div class="col-md-3">
-        <label class="form-label fw-semibold">Max Marks <span class="text-danger">*</span></label>
-        <input type="number" name="max_marks" id="maxMarks" class="form-control @error('max_marks') is-invalid @enderror" 
-               value="{{ old('max_marks', 30) }}" min="1" max="200" required>
-        <small class="text-muted">e.g., 30 for test, 70 for exam</small>
-        @error('max_marks')
-            <div class="invalid-feedback">{{ $message }}</div>
-        @enderror
-    </div>
-    <div class="col-md-3">
+    <div class="col-md-2">
+            <label class="form-label fw-semibold">Max Marks <span class="text-danger">*</span></label>
+            <input type="number" name="max_marks" id="maxMarks" class="form-control @error('max_marks') is-invalid @enderror" 
+                value="{{ old('max_marks', 30) }}" min="1" max="70" required>
+            <small class="text-muted">e.g., 30 for test, 70 for exam</small>
+            @error('max_marks')
+                <div class="invalid-feedback">{{ $message }}</div>
+            @enderror
+        </div>
+
+
+    <div class="col-md-2">
         <label class="form-label fw-semibold">Benchmark (%) <span class="text-danger">*</span></label>
         <input type="number" name="benchmark" id="benchmark" class="form-control @error('benchmark') is-invalid @enderror" 
                value="{{ old('benchmark', 50) }}" min="0" max="100" required>
@@ -71,7 +74,9 @@
             <div class="invalid-feedback">{{ $message }}</div>
         @enderror
     </div>
-    <div class="col-md-3">
+</div>
+  <div class="row mb-4">
+    <div class="col-md-2">
         <label class="form-label fw-semibold">Term <span class="text-danger">*</span></label>
         <select name="term" class="form-select @error('term') is-invalid @enderror" required>
             <option value="First Term" {{ old('term') == 'First Term' ? 'selected' : '' }}>First Term</option>
@@ -82,10 +87,8 @@
             <div class="invalid-feedback">{{ $message }}</div>
         @enderror
     </div>
-</div>
-
-<div class="row mb-3">
-    <div class="col-md-3">
+    
+     <div class="col-md-2">
         <label class="form-label fw-semibold">Academic Year <span class="text-danger">*</span></label>
         <input type="number" name="academic_year" class="form-control @error('academic_year') is-invalid @enderror" 
                value="{{ old('academic_year', date('Y')) }}" min="2020" max="2100" required>
@@ -93,14 +96,40 @@
             <div class="invalid-feedback">{{ $message }}</div>
         @enderror
     </div>
-</div>
 
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Allow Mixed Questions?</label>
+            <div class="form-check form-switch mt-2">
+                <input class="form-check-input" type="checkbox" name="allow_mixed_questions" value="1"
+                    id="allowMixed" {{ old('allow_mixed_questions') ? 'checked' : '' }}>
+                <label class="form-check-label" for="allowMixed">
+                    Include both Objective & Theory
+                </label>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+        <label class="form-label fw-semibold">Shuffle Questions?</label>
+            <div class="form-check form-switch mt-2">
+                <input class="form-check-input" type="checkbox" name="shuffle_questions" value="1" 
+                    id="shuffleQuestions" {{ old('shuffle_questions') ? 'checked' : '' }}>
+                <label class="form-check-label" for="shuffleQuestions">
+                    Randomize question order for each student
+                </label>
+            </div>
+        </div>
+
+   </div>
+
+
+  <hr />
+  <br />
 <div class="row">
     <div class="col-lg-10 mx-auto">
         <div class="card">
-            <div class="card-body">
-               
-                    
+            <div class="card-body">            
+                  
                     <!-- Basic Information -->
                     <div class="row mb-3">
                         <div class="col-md-8">
@@ -243,7 +272,7 @@
                                 <option value="2" {{ old('max_attempts') == 2 ? 'selected' : '' }}>2</option>
                                 <option value="3" {{ old('max_attempts') == 3 ? 'selected' : '' }}>3</option>
                                 <option value="5" {{ old('max_attempts') == 5 ? 'selected' : '' }}>5</option>
-                                <option value="0" {{ old('max_attempts') == 0 ? 'selected' : '' }}>Unlimited</option>
+                                <option value="10" {{ old('max_attempts') == 10 ? 'selected' : '' }}>Unlimited</option>
                             </select>
                             @error('max_attempts')
                                 <div class="invalid-feedback">{{ $message }}</div>
@@ -348,7 +377,17 @@
 </style>
 @endpush
 
+
+  
 @push('scripts')
+
+ @php
+    $maxTestSlots = (int) \App\Models\Setting::get('max_test_slots', 3);
+    $maxExamSlots = (int) \App\Models\Setting::get('max_exam_slots', 2);
+    $caWeight = (int) \App\Models\Setting::get('ca_weight', 40);
+    $examWeight = (int) \App\Models\Setting::get('exam_weight', 60);
+   @endphp
+
 <script>
 
 
@@ -477,17 +516,35 @@ $(document).ready(function() {
         const selected = $('.question-checkbox:checked');
         const count = selected.length;
         let totalScore = 0;
+        const maxMarks = parseInt($('#maxMarks').val()) || 0;
         
         selected.each(function() {
             const qId = $(this).val();
             const question = availableQuestions.find(q => q.id == qId);
-            if (question) totalScore += question.score;
+            if (question) totalScore += parseInt(question.score);
         });
         
+               // ============ NEW: Show over/under and disable submit ============
+        const hint = $('#marksHint'); // add a span in your HTML for this
+        if (totalScore > maxMarks && maxMarks > 0) {
+            hint.html(`<span class="badge bg-danger">Over by ${totalScore - maxMarks}</span>`).show();
+            $('#submitBtn').prop('disabled', true);
+        } else if (totalScore < maxMarks && maxMarks > 0 && selected.length > 0) {
+            hint.html(`<span class="badge bg-warning text-dark">${maxMarks - totalScore} marks remaining</span>`).show();
+            $('#submitBtn').prop('disabled', false); // allow submit even with remaining
+        } else {
+            hint.hide();
+            $('#submitBtn').prop('disabled', false);
+        }
+
         $('#selectedCount').text(count);
         $('#totalScore').text(totalScore);
         $('#totalQuestions').text(holdQuestion.filtered);
     }
+
+    
+    
+
     
     // Form validation
     $('#examForm').on('submit', function(e) {
@@ -519,6 +576,22 @@ $(document).ready(function() {
                 return false;
             }
         }
+  
+
+         // NEW: Check max marks
+            let totalScore = 0;
+            $('.question-checkbox:checked').each(function() {
+                const qId = $(this).val();
+                const question = allQuestions.find(q => q.id == qId);
+                if (question) totalScore += parseInt(question.score);
+            });
+
+            const maxMark = parseInt($('#maxMarks').val()) || 0;
+            if (maxMark && totalScore && maxMark > 0 && totalScore > maxMark) {
+                e.preventDefault();
+                alert(`The selected questions total ${totalScore} marks, which exceeds the max of ${maxMark}. Please deselect some questions or increase the max marks.`);
+                return false;
+            }
         
         // Show loading
         $('#submitBtn').prop('disabled', true);
@@ -536,24 +609,31 @@ $('#assessmentType').on('change', function() {
     const type = $(this).val();
     const maxMarksInput = $('#maxMarks');
     const benchmarkInput = $('#benchmark');
+
+    const caMax = {{ $caWeight }};
+    const exMax = {{ $examWeight }};
     
     // Only auto-fill if user hasn't manually changed values
     if (type === 'test') {
-        if (maxMarksInput.val() == '70' || maxMarksInput.val() == '') {
-            maxMarksInput.val(30);
+        if (maxMarksInput.val() == exMax || maxMarksInput.val() == '') {
+            maxMarksInput.val(caMax);
         }
         if (benchmarkInput.val() == '' || benchmarkInput.val() == '50') {
             benchmarkInput.val(40);
         }
     } else if (type === 'exam') {
-        if (maxMarksInput.val() == '30' || maxMarksInput.val() == '') {
-            maxMarksInput.val(70);
+        if (maxMarksInput.val() > exMax || maxMarksInput.val() == '') {
+            maxMarksInput.val(exMax);
         }
         if (benchmarkInput.val() == '' || benchmarkInput.val() == '40') {
             benchmarkInput.val(50);
         }
     }
 });
+
+
+// Re-calculate whenever the max marks field changes
+$('#maxMarks').on('input', updateStats);
 
 // Trigger on page load
 $('#assessmentType').trigger('change');
@@ -566,15 +646,23 @@ $('#assessmentType').trigger('change');
         if((holdQuestion.availableQuestions) && (holdQuestion.availableQuestions).length > 0)
           filterAndRenderQuestions(holdQuestion.availableQuestions);
     });
-
+   
+    let totalQuestionScores = 0;
     function filterAndRenderQuestions(availableQuestions = []) {
         const selectedMode = $('#examMode').val(); // 'objective' or 'theory'
+        const allowMixed = $('#allowMixed').is(':checked');
+
+      // const filtered = allowMixed ? allQuestions  : allQuestions.filter(q => q.question_type === selectedMode);
+        
+        
+        
         const container = $('#questionsList');
        
         if (availableQuestions.length === 0) return;
 
         // Filter questions by mode
-        const filtered = availableQuestions.filter(q => q.question_type === selectedMode);
+        const filtered = allowMixed ? availableQuestions : availableQuestions.filter(q => q.question_type === selectedMode);
+
         holdQuestion.filtered = filtered.length;
         
         $('#questionModeHint').text(`Showing ${selectedMode.toUpperCase()} questions only`);
@@ -619,6 +707,17 @@ $('#assessmentType').trigger('change');
             `;
         });
         html += '</div>';
+
+        html += `
+                <div id="questionStats" class="mt-2" style="display: none;">
+                    <div class="alert alert-info py-2">
+                        <span id="selectedCount">0</span> questions selected |
+                        Total Score: <span id="totalScore">0</span> |
+                        <span id="totalQuestions">0</span> questions available
+                        <span id="marksHint" style="display: none;"></span>
+                    </div>
+                </div>
+            `;
         
         $('#noQuestionsMessage').hide();
         container.html(html).show();
@@ -633,9 +732,54 @@ $('#assessmentType').trigger('change');
     }
 
 
-}); // End of Docurment Ready.
+    const maxTest = {{ $maxTestSlots }};
+    const maxExam = {{ $maxExamSlots }};
 
+    function updateSlots() {
+        const type = $('#assessmentType').val();
+        const select = $('#slotNumber');
+        select.empty().append('<option value="">-- Select Slot --</option>');
+
+        const max = type === 'test' ? maxTest : maxExam;
+
+        // Fetch existing slots for this subject/term/year to exclude them
+        const subjectId = $('#subjectSelect').val();
+        const term = $('select[name="term"]').val();
+        const year = $('input[name="academic_year"]').val();
+
+        if (!subjectId || !term || !year) {
+            for (let i = 1; i <= max; i++) {
+                select.append(`<option value="${i}">${type === 'test' ? 'Test' : 'Exam'} ${i}</option>`);
+            }
+            return;
+        }
+
+        // Async check which slots are taken
+         const baseURL = "{{ url('/') }}";
+        $.ajax({
+            url: `${baseURL}/admin/api/slots-taken`, // create endpoint
+            method: 'GET',
+            data: { subject_id: subjectId, term, academic_year: year, assessment_type: type },
+            success: function(takenSlots) {
+                for (let i = 1; i <= max; i++) {
+                    if (!takenSlots.includes(i)) {
+                        select.append(`<option value="${i}">${type === 'test' ? 'Test' : 'Exam'} ${i}</option>`);
+                    }
+                }
+                if (select.children().length === 1) {
+                    select.append('<option value="">All slots taken</option>');
+                }
+            }
+        });
+    }
+
+    $('#assessmentType').on('change', updateSlots);
+   // $('#subjectSelect, select[name="term"], input[name="academic_year"]').on('change keyup', updateSlots);
+   // updateSlots();
+});
 </script>
+
+
 @endpush
 
 @include('partials.rich-editor')
